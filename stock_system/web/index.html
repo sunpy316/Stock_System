@@ -539,7 +539,7 @@ footer{height:26px;flex:0 0 26px;background:#FAFBFC;border-top:1px solid var(--b
     <button :class="{on: view==='etf'}" @click="switchView('etf')">ETF启动</button>
     <button :class="{on: view==='strategy'}" @click="switchView('strategy')">策略管理</button>
     <button :class="{on: view==='watch'}" @click="switchView('watch')">自选股</button>
-    <button :class="{on: view==='data'}" @click="switchView('data')">数据管理</button>
+    <button v-if="!currentUser.auth_enabled || currentUser.role==='admin'" :class="{on: view==='data'}" @click="switchView('data')">数据管理</button>
     <button v-if="!currentUser.auth_enabled || currentUser.role==='admin'" :class="{on: view==='users'}" @click="switchView('users')">人员管理</button>
   </nav>
 
@@ -2083,6 +2083,9 @@ createApp({
         localStorage.setItem('stock_token', res.access_token);
         if (res.user) {
           this.currentUser = { ...res.user, auth_enabled: true };
+          if ((this.view === 'data' || this.view === 'users') && this.currentUser.role !== 'admin') {
+            this.switchView('screen');
+          }
         }
         this.loginOpen = false;
         this.error = '';
@@ -2213,6 +2216,9 @@ createApp({
         }
         if (me.status === 'fulfilled' && me.value) {
           this.currentUser = me.value;
+          if ((this.view === 'data' || this.view === 'users') && this.currentUser.auth_enabled && this.currentUser.role !== 'admin') {
+            this.switchView('screen');
+          }
         }
       } catch (e) {
         // 装饰性统计，失败不打扰用户
@@ -3270,6 +3276,9 @@ createApp({
 
     // ---------- 多页面 ----------
     switchView(v) {
+      if ((v === 'data' || v === 'users') && this.currentUser && this.currentUser.auth_enabled && this.currentUser.role !== 'admin') {
+        v = 'screen';
+      }
       this.view = v;
       const cur = (location.hash || '').replace('#', '');
       const want = v === 'screen' ? '' : v;

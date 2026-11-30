@@ -994,8 +994,9 @@ def _start_task(key, start=None, limit=None):
 
 
 @app.post("/api/v1/tasks/run")
-def run_task(body: TaskRunIn):
+def run_task(body: TaskRunIn, request: Request):
     """异步触发采集任务，立即返回；进度看 /api/v1/tasks。"""
+    _require_admin(request, "仅管理员可执行数据管理操作")
     spec = _task_spec(body.task, body.start, body.limit)
     if spec is None:
         raise HTTPException(status_code=400, detail=f"未知任务：{body.task}")
@@ -1025,7 +1026,8 @@ _TASK_TYPE_TO_KEY = {
 
 
 @app.get("/api/v1/tasks/status")
-def task_status():
+def task_status(request: Request):
+    _require_admin(request, "仅管理员可查看数据管理信息")
     with _TASK_LOCK:
         running = [k for k, t in _TASK_RUNNING.items() if t.is_alive()]
 
@@ -1068,7 +1070,8 @@ def task_status():
 
 # ---------------- 运维 ----------------
 @app.get("/api/v1/tasks")
-def tasks(limit: int = 20):
+def tasks(request: Request, limit: int = 20):
+    _require_admin(request, "仅管理员可查看数据管理信息")
     df = db.query_df(
         f"SELECT task_id, task_name, task_type, start_time, end_time, status, "
         f"total_cnt, success_cnt, fail_cnt, error_msg FROM sys_task_log "
@@ -1149,7 +1152,8 @@ def stats():
 
 
 @app.get("/api/v1/dq/issues")
-def dq_issues(limit: int = 50):
+def dq_issues(request: Request, limit: int = 50):
+    _require_admin(request, "仅管理员可查看数据管理信息")
     df = db.query_df(
         f"SELECT issue_id, rule_code, stock_code, trade_date, detail, created_at "
         f"FROM sys_data_quality ORDER BY issue_id DESC LIMIT {max(1, min(limit, 200))}"
@@ -1225,7 +1229,8 @@ def set_schedule(sid: int, body: ScheduleIn):
 
 
 @app.get("/api/v1/scheduler")
-def scheduler_status():
+def scheduler_status(request: Request):
+    _require_admin(request, "仅管理员可查看数据管理信息")
     jobs = []
     for j in scheduler.get_jobs():
         if j.id == "daily-data":
@@ -1391,10 +1396,10 @@ def auth_me(request: Request):
     return {"username": u.get("sub"), "role": u.get("role", "user"), "auth_enabled": config.AUTH_ENABLED}
 
 
-def _require_admin(request: Request):
+def _require_admin(request: Request, detail: str = "仅管理员可执行此操作"):
     u = getattr(request.state, "user", {})
     if config.AUTH_ENABLED and u.get("role") != "admin":
-        raise HTTPException(status_code=403, detail="仅管理员可执行人员管理操作")
+        raise HTTPException(status_code=403, detail=detail)
 
 
 class UserCreateIn(BaseModel):
