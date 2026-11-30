@@ -1,6 +1,6 @@
 {
   "appId": "com.stocksystem.app",
-  "appName": "智能选股",
+  "appName": "A-Share Intelligent Stock Selection System",
   "webDir": "www",
   "server": {
     "androidScheme": "http",

@@ -1,6 +1,6 @@
 {
-  "name": "A股智能选股",
-  "short_name": "智能选股",
+  "name": "A-Share Intelligent Stock Selection System",
+  "short_name": "A股智能选股",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#0F172A",

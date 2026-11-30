@@ -1,6 +1,8 @@
-# A股智能选股系统 · 数据底座（M1）
+# A股智能选股（A-Share Intelligent Stock Selection System）
 
-对应《A股智能选股系统需求说明书》V1.2 的 M1 交付内容：数据模型、采集适配层、调度任务、质量校验。
+> 英文名称：**A-Share Intelligent Stock Selection System**
+
+对应《A股智能选股系统需求说明书》V1.2 的数据底座与选股工作台交付内容：数据模型、采集适配层、调度任务、质量校验、多策略选股引擎及 Web / 移动端应用。
 
 ## 一、目录结构
 

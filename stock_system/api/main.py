@@ -319,7 +319,7 @@ async def lifespan(app: FastAPI):
     scheduler.shutdown(wait=False)
 
 
-app = FastAPI(title="A股智能选股 API", version="0.4.0", lifespan=lifespan)
+app = FastAPI(title="A-Share Intelligent Stock Selection System (A股智能选股 API)", version="0.4.0", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware, allow_origins=config.CORS_ORIGINS, allow_methods=["*"], allow_headers=["*"]
 )

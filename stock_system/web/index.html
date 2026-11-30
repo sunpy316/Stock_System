@@ -5,11 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="智能选股">
+<meta name="apple-mobile-web-app-title" content="A股智能选股">
 <meta name="theme-color" content="#1565C0">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/icon.svg">
-<title>A股智能选股 · 筛选工作台</title>
+<title>A股智能选股 · A-Share Intelligent Stock Selection System</title>
 <style>
 :root{
   --primary:#1565C0; --primary-dark:#0D47A1; --primary-soft:#E8F0FB;
@@ -506,7 +506,7 @@ footer{height:26px;flex:0 0 26px;background:#FAFBFC;border-top:1px solid var(--b
 <div id="jserr"></div>
 <div id="app" v-cloak>
   <header>
-    <div class="brand"><span class="logo">选</span>A股智能选股<small>v0.3</small></div>
+    <div class="brand" title="A-Share Intelligent Stock Selection System"><span class="logo">选</span>A股智能选股<small>v0.3</small></div>
     <div class="toolbar">
       <select class="strategy" v-model="templateCode" @change="applyTemplate">
         <option value="">自定义</option>
@@ -1707,7 +1707,8 @@ footer{height:26px;flex:0 0 26px;background:#FAFBFC;border-top:1px solid var(--b
 
   <div class="mask" v-if="loginOpen" style="background:rgba(15,23,42,.55);z-index:100">
     <div style="width:92%;max-width:360px;background:#fff;border-radius:12px;padding:24px;box-shadow:0 12px 32px rgba(0,0,0,.18)">
-      <div style="font-size:16px;font-weight:700;margin-bottom:4px">登录 A股智能选股</div>
+      <div style="font-size:16px;font-weight:700;margin-bottom:2px">登录 A股智能选股</div>
+      <div style="font-size:11px;color:var(--dim);margin-bottom:8px">A-Share Intelligent Stock Selection System</div>
       <div style="font-size:12px;color:var(--muted);margin-bottom:16px">公网鉴权已开启，请输入管理员账号密码</div>
       <div v-if="loginErr" style="margin-bottom:10px;padding:8px 10px;background:#FEF2F2;border:1px solid #FECACA;border-radius:6px;color:#B91C1C;font-size:12px">{{ loginErr }}</div>
       <input v-model.trim="loginForm.username" placeholder="用户名" style="width:100%;height:36px;padding:0 10px;border:1px solid var(--border-strong);border-radius:6px;margin-bottom:10px" @keyup.enter="doLogin">
