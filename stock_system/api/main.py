@@ -33,6 +33,11 @@ from ..indicators.runner import ensure_indicator_columns
 from ..meta.pinyin import initials
 from ..screener import ScreenError, run_screen
 from ..screener import cross_section
+from ..screener.concept_sim import (
+    ensure_concept_sim_table,
+    query_concept_simulation,
+    run_concept_simulation,
+)
 from ..screener.etf_launch import ensure_etf_table, query_etf_signals, run_etf_scan
 from ..screener.launch_pool import (
     ensure_pool_table,
@@ -216,6 +221,15 @@ def _run_etf_launch_job():
         print(f"[etf-launch] 扫描失败：{exc}", flush=True)
 
 
+def _run_concept_sim_job():
+    """定时任务：计算近 30 日强势概念板块与涨幅前 15 个股并落库。"""
+    try:
+        res = run_concept_simulation()
+        print(f"[concept-sim] 定时计算完成：{res}", flush=True)
+    except Exception as exc:  # noqa: BLE001
+        print(f"[concept-sim] 定时计算失败：{exc}", flush=True)
+
+
 def load_jobs():
     """重建全部定时任务：策略 cron + 每日数据更新 + ETF 启动信号扫描。"""
     scheduler.remove_all_jobs()
@@ -254,6 +268,16 @@ def load_jobs():
                     timezone="Asia/Shanghai"),
         id="daily-etf-launch",
         name="ETF启动信号扫描",
+        replace_existing=True,
+        misfire_grace_time=3600,
+        max_instances=1,
+    )
+    scheduler.add_job(
+        _run_concept_sim_job,
+        CronTrigger(day_of_week="mon-fri", hour=18, minute=20,
+                    timezone="Asia/Shanghai"),
+        id="daily-concept-sim",
+        name="模拟个股强势概念统计",
         replace_existing=True,
         misfire_grace_time=3600,
         max_instances=1,
@@ -298,6 +322,11 @@ async def lifespan(app: FastAPI):
         ensure_pool_table()
     except Exception as exc:  # noqa: BLE001
         print(f"[startup] 初始化启动信号池表失败：{exc}", flush=True)
+
+    try:
+        ensure_concept_sim_table()
+    except Exception as exc:  # noqa: BLE001
+        print(f"[startup] 初始化模拟个股快照表失败：{exc}", flush=True)
 
     scheduler.start()
     try:
@@ -1626,6 +1655,36 @@ def refresh_launch_pool(asset_type: str = "STOCK"):
         return {"ok": True, "started": True, "message": "已启动 ETF 扫描与信号池跟踪更新，请稍候自动刷新"}
 
     raise HTTPException(status_code=400, detail="asset_type 仅支持 STOCK 或 ETF")
+
+
+@app.get("/api/v1/concept-sim")
+def get_concept_sim(trade_date: Optional[str] = None):
+    """查询模拟个股（近 30 交易日强势概念 Top10 及板块内涨幅 Top15 个股与 30 日趋势）。"""
+    try:
+        res = query_concept_simulation(trade_date=trade_date)
+        with _TASK_LOCK:
+            res["running"] = "concept_sim" in _TASK_RUNNING
+        return res
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(status_code=500, detail=str(exc))
+
+
+@app.post("/api/v1/concept-sim/run")
+def trigger_concept_sim(force_sync: bool = False):
+    """手动触发模拟个股强势概念与 Top15 个股统计（后台线程异步执行）。"""
+    with _TASK_LOCK:
+        if "concept_sim" in _TASK_RUNNING:
+            return {"ok": True, "already_running": True, "message": "模拟个股统计正在计算中"}
+        _TASK_RUNNING["concept_sim"] = datetime.now().isoformat()
+
+    t = threading.Thread(
+        target=_run_task_thread,
+        args=("concept_sim", lambda: run_concept_simulation(force_sync_concepts=force_sync)),
+        name="task-concept-sim",
+        daemon=True,
+    )
+    t.start()
+    return {"ok": True, "started": True, "message": "已启动近 30 日强势概念与领涨个股统计，请稍候自动刷新"}
 
 
 @app.get("/health")
