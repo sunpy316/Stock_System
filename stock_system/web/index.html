@@ -517,6 +517,22 @@ footer{height:26px;flex:0 0 26px;background:#FAFBFC;border-top:1px solid var(--b
 .sim-sel-row{background:#EFF6FF!important}
 .sim-reason-box{background:#F8FAFC;border:1px solid #E2E8F0;border-radius:8px;padding:10px 12px;margin-bottom:10px;
   font-size:12.5px;line-height:1.55;color:#1E293B}
+.sim-stock-card{background:#fff;border:1px solid var(--border);border-radius:10px;padding:14px 16px;margin-bottom:14px;
+  box-shadow:0 1px 3px rgba(15,23,42,.04)}
+.sim-sc-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:10px}
+.sim-sc-left{min-width:0;flex:1}
+.sim-sc-title{display:flex;align-items:center;flex-wrap:wrap;gap:7px}
+.sim-sc-right{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.sim-sc-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:10px;
+  background:#F8FAFC;border:1px solid #EEF2F7;border-radius:8px;padding:8px 10px}
+.sim-sc-metrics>div span{display:block;font-size:11px;color:#64748B}
+.sim-sc-metrics>div b{display:block;font-size:13px;color:#0F172A;margin-top:2px;font-variant-numeric:tabular-nums}
+.sim-item-chart{width:100%;height:260px}
+@media (max-width: 900px){
+  .sim-stock-card{padding:12px}
+  .sim-sc-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .sim-item-chart{height:230px}
+}
 .trade-form{display:grid;grid-template-columns:1.2fr 1fr 1fr 1.2fr auto;gap:10px;align-items:end}
 .trade-field label{display:block;font-size:11.5px;color:#64748B;margin-bottom:4px;font-weight:600}
 .trade-field input{width:100%;height:34px;border:1px solid var(--border-strong);border-radius:6px;padding:0 10px;font-size:13px;background:#fff}
@@ -1336,7 +1352,7 @@ footer{height:26px;flex:0 0 26px;background:#FAFBFC;border-top:1px solid var(--b
     <!-- 一、近30交易日强势概念板块 Top 10 -->
     <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin:14px 0 8px">
       <h3 class="sec-h" style="margin:0">一、近30交易日强势概念板块 Top 10（按上榜天数排序，点击可筛选个股）</h3>
-      <button v-if="simConceptFilter" class="mini-btn on" @click="simConceptFilter=''">
+      <button v-if="simConceptFilter" class="mini-btn on" @click="toggleSimConcept('')">
         已筛选：{{ simConceptFilter }} ✕
       </button>
     </div>
@@ -1353,7 +1369,7 @@ footer{height:26px;flex:0 0 26px;background:#FAFBFC;border-top:1px solid var(--b
         <tbody>
           <tr v-for="c in (simData.top_concepts || [])" :key="c.concept_code"
               class="clickable" :class="{'sim-sel-row': simConceptFilter === c.concept_name}"
-              @click="simConceptFilter = (simConceptFilter === c.concept_name ? '' : c.concept_name)">
+              @click="toggleSimConcept(c.concept_name)">
             <td><span class="sim-rank" :class="c.rank<=3 ? 'r'+c.rank : ''">{{ c.rank }}</span></td>
             <td style="white-space:nowrap"><b>{{ c.concept_name }}</b></td>
             <td>
@@ -1386,7 +1402,7 @@ footer{height:26px;flex:0 0 26px;background:#FAFBFC;border-top:1px solid var(--b
     <div class="pool-mob-list">
       <div v-for="c in (simData.top_concepts || [])" :key="'mc-'+c.concept_code"
            class="pool-mob-card clickable" :class="{'sim-sel-row': simConceptFilter === c.concept_name}"
-           @click="simConceptFilter = (simConceptFilter === c.concept_name ? '' : c.concept_name)">
+           @click="toggleSimConcept(c.concept_name)">
         <div class="pmc-top">
           <div class="pmc-left">
             <div class="pmc-title">
@@ -1416,17 +1432,17 @@ footer{height:26px;flex:0 0 26px;background:#FAFBFC;border-top:1px solid var(--b
       <div id="sim-concept-chart" class="sim-chart"></div>
     </div>
 
-    <!-- 二、30 日趋势图（个股单股趋势 / Top15 对比） -->
-    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin:16px 0 8px">
-      <h3 class="sec-h" style="margin:0">二、强势个股 30 交易日趋势图</h3>
+    <!-- 二、前10强势概念板块涨幅 Top 15 个股及每只个股 30 日趋势图（合并原第二、三部分） -->
+    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin:16px 0 10px">
+      <h3 class="sec-h" style="margin:0">
+        二、前10强势概念板块涨幅 Top 15 个股及 30 日趋势图
+        <span v-if="simConceptFilter" style="color:#1565C0;font-weight:600">（当前筛选：{{ simConceptFilter }}）</span>
+      </h3>
       <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-        <button class="pool-tab" :class="{on: simChartMode==='single'}" @click="simChartMode='single'; $nextTick(renderSimStockChart)">
-          单股30日走势
+        <button class="pool-tab" :class="{on: simShowCompare}" @click="simShowCompare = !simShowCompare; if (simShowCompare) $nextTick(renderSimCompareChart)">
+          {{ simShowCompare ? '收起 Top15 收益对比图' : '展开 Top15 收益对比图' }}
         </button>
-        <button class="pool-tab" :class="{on: simChartMode==='compare'}" @click="simChartMode='compare'; $nextTick(renderSimStockChart)">
-          Top15收益对比
-        </button>
-        <select v-if="simChartMode==='compare'" class="kf-sel" v-model.number="simCompareN" @change="renderSimStockChart">
+        <select v-if="simShowCompare" class="kf-sel" v-model.number="simCompareN" @change="renderSimCompareChart">
           <option :value="5">前 5 名对比</option>
           <option :value="10">前 10 名对比</option>
           <option :value="15">全部 15 名对比</option>
@@ -1434,131 +1450,73 @@ footer{height:26px;flex:0 0 26px;background:#FAFBFC;border-top:1px solid var(--b
       </div>
     </div>
 
-    <div class="card" style="padding:12px 14px" v-show="(simData.top_stocks || []).length">
-      <div v-if="simChartMode==='single' && simSelectedStock" class="sim-reason-box">
-        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:6px">
-          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-            <span class="sim-rank" :class="simSelectedStock.rank<=3 ? 'r'+simSelectedStock.rank : ''">#{{ simSelectedStock.rank }}</span>
-            <b style="font-size:15px">{{ simSelectedStock.stock_name }}</b>
-            <span class="code">{{ simSelectedStock.stock_code }}</span>
-            <span class="tag">{{ simSelectedStock.board }}</span>
-            <span :class="cls(simSelectedStock.cum_pct_30d)" style="font-size:14px;font-weight:700">
-              30日 {{ pct(simSelectedStock.cum_pct_30d) }}
-            </span>
-            <span style="font-size:12px;color:#475569">
-              现价 {{ num(simSelectedStock.close_price, 2) }}
-              (<span :class="cls(simSelectedStock.last_pct_chg)">{{ pct(simSelectedStock.last_pct_chg) }}</span>)
-            </span>
-          </div>
-          <button class="mini-btn on" @click="openSimStock(simSelectedStock)">查看完整K线</button>
-        </div>
-        <div><b>入榜原因：</b>{{ simSelectedStock.entry_reason }}</div>
+    <!-- 可选：Top 15 收益同图对比 -->
+    <div class="card" style="padding:12px 14px" v-if="simShowCompare && (simData.top_stocks || []).length">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;flex-wrap:wrap;gap:6px">
+        <b style="font-size:13px;color:#0F172A">Top {{ simCompareN }} 领涨个股近 30 交易日累计涨幅对比</b>
+        <span style="font-size:11.5px;color:#64748B">复利累计涨幅（%）</span>
       </div>
-      <div id="sim-stock-chart" class="sim-chart" style="height:360px"></div>
+      <div id="sim-compare-chart" class="sim-chart"></div>
     </div>
 
-    <!-- 三、Top 10 板块内涨幅前 15 个股榜单 -->
-    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin:16px 0 8px">
-      <h3 class="sec-h" style="margin:0">
-        三、前10强势概念板块涨幅 Top 15 个股
-        <span v-if="simConceptFilter" style="color:#1565C0;font-weight:600">（当前筛选：{{ simConceptFilter }}）</span>
-      </h3>
-      <span style="font-size:12px;color:#64748B">点击任意个股可切换上方 30 日趋势图</span>
-    </div>
-
-    <div class="card pool-desk-table">
-      <table class="grid-table">
-        <thead>
-          <tr>
-            <th>排名</th><th>代码</th><th>简称 / 板块</th><th>所属强势概念</th>
-            <th class="num">最新价 / 日涨跌</th><th class="num">30日涨幅</th>
-            <th class="num">涨停 / 上涨天</th><th class="num">日均成交 / 流通市值</th>
-            <th>入榜原因</th><th class="act">操作</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="s in simFilteredStocks" :key="s.stock_code"
-              class="clickable" :class="{'sim-sel-row': simSelectedCode === s.stock_code}"
-              @click="selectSimStock(s)">
-            <td><span class="sim-rank" :class="s.rank<=3 ? 'r'+s.rank : ''">{{ s.rank }}</span></td>
-            <td style="white-space:nowrap"><span class="code">{{ s.stock_code }}</span></td>
-            <td style="white-space:nowrap">
-              <b>{{ s.stock_name }}</b>
-              <div style="font-size:11px;color:#64748B;margin-top:2px">{{ s.board || '—' }}</div>
-            </td>
-            <td style="max-width:210px">
-              <span v-for="c in (s.concepts || [])" :key="c.code"
-                    class="sim-cpill" :class="{active: simConceptFilter === c.name}"
-                    @click.stop="simConceptFilter = (simConceptFilter === c.name ? '' : c.name)">
-                {{ c.name }} · {{ c.hit_days }}天
-              </span>
-            </td>
-            <td class="num" style="white-space:nowrap">
-              <div><b>{{ num(s.close_price, 2) }}</b></div>
-              <div :class="cls(s.last_pct_chg)" style="font-size:11.5px">{{ pct(s.last_pct_chg) }}</div>
-            </td>
-            <td class="num" style="white-space:nowrap">
-              <div :class="cls(s.cum_pct_30d)" style="font-size:14px"><b>{{ pct(s.cum_pct_30d) }}</b></div>
-              <div style="font-size:11px;color:#64748B">回撤 {{ num(s.max_drawdown_30d, 1) }}%</div>
-            </td>
-            <td class="num" style="white-space:nowrap">
-              <div><b style="color:#DC2626">{{ s.limit_up_days_30d }}次</b>涨停</div>
-              <div style="font-size:11px;color:#64748B">{{ s.up_days_30d }}/{{ s.total_days_30d }}天红</div>
-            </td>
-            <td class="num" style="white-space:nowrap">
-              <div>{{ num(s.avg_amount_yi, 2) }}亿</div>
-              <div style="font-size:11px;color:#64748B">{{ s.float_mv_yi ? num(s.float_mv_yi, 1) + '亿流值' : '—' }}</div>
-            </td>
-            <td class="reason-cell">{{ s.entry_reason }}</td>
-            <td class="act" @click.stop>
-              <button class="mini-btn" @click="selectSimStock(s, true)">趋势</button>
-              <button class="mini-btn" @click="openSimStock(s)">K线</button>
-            </td>
-          </tr>
-          <tr v-if="!simFilteredStocks.length">
-            <td colspan="10" style="text-align:center;color:#94A3B8;padding:24px">暂无匹配个股</td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-
-    <!-- 手机端 Top15 个股原生卡片 -->
-    <div class="pool-mob-list">
-      <div v-for="s in simFilteredStocks" :key="'ms-'+s.stock_code"
-           class="pool-mob-card clickable" :class="{'sim-sel-row': simSelectedCode === s.stock_code}"
-           @click="selectSimStock(s, true)">
-        <div class="pmc-top">
-          <div class="pmc-left">
-            <div class="pmc-title">
-              <span class="sim-rank" :class="s.rank<=3 ? 'r'+s.rank : ''">{{ s.rank }}</span>
-              <b>{{ s.stock_name }}</b>
-              <span class="pmc-code">{{ s.stock_code }}</span>
-              <span class="tag">{{ s.board }}</span>
-            </div>
-            <div class="pmc-badges">
-              <span v-for="c in (s.concepts || [])" :key="c.code" class="sim-cpill">{{ c.name }}·{{ c.hit_days }}天</span>
-            </div>
-          </div>
-          <div class="pmc-right">
-            <div class="pmc-price" :class="cls(s.cum_pct_30d)">{{ pct(s.cum_pct_30d) }}</div>
-            <div class="pmc-pct">
-              {{ num(s.close_price, 2) }} · <span :class="cls(s.last_pct_chg)">{{ pct(s.last_pct_chg) }}</span>
-            </div>
+    <!-- 每只个股独立卡片：完整信息 + 入榜原因 + 专属 30 日趋势图 -->
+    <div v-for="s in simFilteredStocks" :key="'sc-'+s.stock_code" class="sim-stock-card">
+      <div class="sim-sc-head">
+        <div class="sim-sc-left">
+          <div class="sim-sc-title">
+            <span class="sim-rank" :class="s.rank<=3 ? 'r'+s.rank : ''">#{{ s.rank }}</span>
+            <b style="font-size:15.5px;color:#0F172A">{{ s.stock_name }}</b>
+            <span class="code">{{ s.stock_code }}</span>
+            <span class="tag">{{ s.board || '—' }}</span>
+            <span v-for="c in (s.concepts || [])" :key="c.code"
+                  class="sim-cpill" :class="{active: simConceptFilter === c.name}"
+                  @click="toggleSimConcept(c.name)">
+              {{ c.name }} · {{ c.hit_days }}天
+            </span>
           </div>
         </div>
-        <div class="pmc-metrics">
-          <div><span>涨停 / 上涨</span><b>{{ s.limit_up_days_30d }}次 / {{ s.up_days_30d }}天</b></div>
-          <div><span>日均成交</span><b>{{ num(s.avg_amount_yi, 2) }}亿</b></div>
-          <div><span>最大回撤</span><b>{{ num(s.max_drawdown_30d, 1) }}%</b></div>
-        </div>
-        <div class="pmc-reason">
-          <b>入榜原因：</b>{{ s.entry_reason }}
-        </div>
-        <div style="margin-top:8px;display:flex;justify-content:flex-end;gap:8px" @click.stop>
-          <button class="mini-btn" @click="selectSimStock(s, true)">看30日趋势</button>
-          <button class="mini-btn on" @click="openSimStock(s)">完整K线</button>
+        <div class="sim-sc-right">
+          <div style="text-align:right;font-variant-numeric:tabular-nums">
+            <div :class="cls(s.cum_pct_30d)" style="font-size:17px;font-weight:700;line-height:1.2">
+              30日 {{ pct(s.cum_pct_30d) }}
+            </div>
+            <div style="font-size:12px;color:#475569;margin-top:2px">
+              现价 <b>{{ num(s.close_price, 2) }}</b>
+              (<span :class="cls(s.last_pct_chg)">{{ pct(s.last_pct_chg) }}</span>)
+            </div>
+          </div>
+          <button class="mini-btn on" @click="openSimStock(s)">查看完整K线</button>
         </div>
       </div>
+
+      <div class="sim-sc-metrics">
+        <div>
+          <span>涨停 / 上涨天数</span>
+          <b><span style="color:#DC2626">{{ s.limit_up_days_30d }}次涨停</span> · {{ s.up_days_30d }}/{{ s.total_days_30d }}天红</b>
+        </div>
+        <div>
+          <span>日均成交 / 流通市值</span>
+          <b>{{ num(s.avg_amount_yi, 2) }}亿 · {{ s.float_mv_yi ? num(s.float_mv_yi, 1) + '亿流值' : '—' }}</b>
+        </div>
+        <div>
+          <span>近30日最大回撤</span>
+          <b>{{ num(s.max_drawdown_30d, 1) }}%</b>
+        </div>
+        <div>
+          <span>MA20 / 20日乖离</span>
+          <b>{{ s.ma20 ? num(s.ma20, 2) : '—' }} · <span :class="cls(s.bias_ma20)">{{ s.bias_ma20 !== null && s.bias_ma20 !== undefined ? pct(s.bias_ma20) : '—' }}</span></b>
+        </div>
+      </div>
+
+      <div class="sim-reason-box">
+        <b>入榜原因：</b>{{ s.entry_reason }}
+      </div>
+
+      <div :id="'sim-stock-chart-' + s.stock_code" class="sim-item-chart"></div>
+    </div>
+
+    <div v-if="!simFilteredStocks.length" class="card" style="text-align:center;color:#94A3B8;padding:28px">
+      暂无匹配个股
     </div>
   </section>
 
@@ -2491,8 +2449,7 @@ createApp({
       simRunning: false,
       simMsg: '',
       simConceptFilter: '',
-      simSelectedCode: '',
-      simChartMode: 'single',
+      simShowCompare: false,
       simCompareN: 10,
       tradeData: { items: [], summary: {}, is_trading_time: false, server_time: '' },
       tradeFilter: 'ALL',
@@ -4224,16 +4181,9 @@ createApp({
         alert('删除失败：' + e.message);
       }
     },
-    selectSimStock(s, scrollToChart) {
-      this.simSelectedCode = s.stock_code;
-      this.simChartMode = 'single';
-      this.$nextTick(() => {
-        this.renderSimStockChart();
-        if (scrollToChart) {
-          const el = document.getElementById('sim-stock-chart');
-          if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        }
-      });
+    toggleSimConcept(name) {
+      this.simConceptFilter = (name && this.simConceptFilter !== name) ? name : '';
+      this.$nextTick(() => this.renderAllSimStockCharts());
     },
     async loadConceptSim(tradeDate) {
       this.simLoading = true;
@@ -4243,14 +4193,11 @@ createApp({
         this.simData = res || { dates: [], top_concepts: [], top_stocks: [], available_dates: [] };
         this.simDate = this.simData.trade_date || '';
         this.simRunning = !!(res && res.running);
-        const stocks = this.simData.top_stocks || [];
-        if (stocks.length && (!this.simSelectedCode || !stocks.some(x => x.stock_code === this.simSelectedCode))) {
-          this.simSelectedCode = stocks[0].stock_code;
-        }
         if (this.simRunning) this._pollConceptSim();
         this.$nextTick(() => {
           this.renderSimConceptChart();
-          this.renderSimStockChart();
+          this.renderAllSimStockCharts();
+          if (this.simShowCompare) this.renderSimCompareChart();
         });
       } catch (e) {
         this.simMsg = '加载模拟个股失败：' + e.message;
@@ -4283,10 +4230,10 @@ createApp({
             this.simMsg = res.trade_date ? ('计算完成，最新数据日期：' + res.trade_date) : '';
             this.simData = res;
             this.simDate = res.trade_date || '';
-            if ((res.top_stocks || []).length) this.simSelectedCode = res.top_stocks[0].stock_code;
             this.$nextTick(() => {
               this.renderSimConceptChart();
-              this.renderSimStockChart();
+              this.renderAllSimStockCharts();
+              if (this.simShowCompare) this.renderSimCompareChart();
             });
           }
         } catch (e) {}
@@ -4317,70 +4264,74 @@ createApp({
         series,
       }, true);
     },
-    renderSimStockChart() {
-      const el = document.getElementById('sim-stock-chart');
+    renderSimCompareChart() {
+      const el = document.getElementById('sim-compare-chart');
       const stocks = (this.simData && this.simData.top_stocks) || [];
       const dates = (this.simData && this.simData.dates) || [];
       if (!el || !stocks.length || !dates.length || typeof echarts === 'undefined') return;
       const chart = echarts.getInstanceByDom(el) || echarts.init(el);
-
-      if (this.simChartMode === 'compare') {
-        const colors = ['#DC2626','#EA580C','#D97706','#1565C0','#7C3AED','#0D9488','#DB2777','#2563EB','#16A34A','#475569','#9333EA','#0284C7','#CA8A04','#E11D48','#059669'];
-        const slice = stocks.slice(0, this.simCompareN || 10);
-        const series = slice.map((s, idx) => ({
-          name: `#${s.rank} ${s.stock_name} (${s.cum_pct_30d >= 0 ? '+' : ''}${s.cum_pct_30d}%)`,
-          type: 'line',
-          smooth: true,
-          showSymbol: false,
-          lineStyle: { width: idx < 3 ? 2.5 : 1.6 },
-          itemStyle: { color: colors[idx % colors.length] },
-          data: (s.trend_30d && s.trend_30d.cum_pcts) || [],
-        }));
-        chart.setOption({
-          tooltip: { trigger: 'axis', valueFormatter: v => (v >= 0 ? '+' : '') + Number(v).toFixed(2) + '%' },
-          legend: { type: 'scroll', bottom: 0, textStyle: { fontSize: 11 } },
-          grid: { left: 52, right: 18, top: 18, bottom: 40 },
-          xAxis: { type: 'category', data: dates.map(d => d.slice(5)), axisLabel: { fontSize: 11 } },
-          yAxis: { type: 'value', axisLabel: { fontSize: 11, formatter: '{value}%' }, splitLine: { lineStyle: { color: '#F1F5F9' } } },
-          series,
-        }, true);
-        return;
-      }
-
-      const s = this.simSelectedStock;
-      if (!s || !s.trend_30d) return;
-      const tr = s.trend_30d;
-      const xLabels = (tr.dates || dates).map(d => d.slice(5));
+      const colors = ['#DC2626','#EA580C','#D97706','#1565C0','#7C3AED','#0D9488','#DB2777','#2563EB','#16A34A','#475569','#9333EA','#0284C7','#CA8A04','#E11D48','#059669'];
+      const slice = stocks.slice(0, this.simCompareN || 10);
+      const series = slice.map((s, idx) => ({
+        name: `#${s.rank} ${s.stock_name} (${s.cum_pct_30d >= 0 ? '+' : ''}${s.cum_pct_30d}%)`,
+        type: 'line',
+        smooth: true,
+        showSymbol: false,
+        lineStyle: { width: idx < 3 ? 2.5 : 1.6 },
+        itemStyle: { color: colors[idx % colors.length] },
+        data: (s.trend_30d && s.trend_30d.cum_pcts) || [],
+      }));
       chart.setOption({
-        tooltip: { trigger: 'axis', axisPointer: { type: 'cross' } },
-        legend: { top: 0, textStyle: { fontSize: 11 } },
-        grid: [
-          { left: 52, right: 54, top: 34, height: '54%' },
-          { left: 52, right: 54, top: '74%', height: '18%' },
-        ],
-        xAxis: [
-          { type: 'category', data: xLabels, gridIndex: 0, axisLabel: { show: false } },
-          { type: 'category', data: xLabels, gridIndex: 1, axisLabel: { fontSize: 11 } },
-        ],
-        yAxis: [
-          { type: 'value', name: '价格', scale: true, gridIndex: 0, axisLabel: { fontSize: 11 }, splitLine: { lineStyle: { color: '#F1F5F9' } } },
-          { type: 'value', name: '累计%', scale: true, gridIndex: 0, axisLabel: { fontSize: 11, formatter: '{value}%' }, splitLine: { show: false } },
-          { type: 'value', name: '日%', gridIndex: 1, axisLabel: { fontSize: 10, formatter: '{value}%' }, splitLine: { lineStyle: { color: '#F1F5F9' } } },
-        ],
-        series: [
-          { name: '收盘价', type: 'line', xAxisIndex: 0, yAxisIndex: 0, smooth: false, showSymbol: true, symbolSize: 4, lineStyle: { width: 2.2, color: '#1565C0' }, itemStyle: { color: '#1565C0' }, data: tr.closes || [] },
-          { name: 'MA5', type: 'line', xAxisIndex: 0, yAxisIndex: 0, smooth: true, showSymbol: false, lineStyle: { width: 1.4, color: '#F9A825' }, itemStyle: { color: '#F9A825' }, data: tr.ma5 || [] },
-          { name: 'MA20', type: 'line', xAxisIndex: 0, yAxisIndex: 0, smooth: true, showSymbol: false, lineStyle: { width: 1.4, color: '#7E57C2', type: 'dashed' }, itemStyle: { color: '#7E57C2' }, data: tr.ma20 || [] },
-          { name: '30日累计涨幅', type: 'line', xAxisIndex: 0, yAxisIndex: 1, smooth: true, showSymbol: false, lineStyle: { width: 2, color: '#DC2626' }, itemStyle: { color: '#DC2626' }, areaStyle: { color: 'rgba(220,38,38,0.08)' }, data: tr.cum_pcts || [] },
-          {
-            name: '日涨跌幅',
-            type: 'bar',
-            xAxisIndex: 1,
-            yAxisIndex: 2,
-            data: (tr.daily_pcts || []).map(v => ({ value: v, itemStyle: { color: v >= 0 ? '#D32F2F' : '#2E7D32' } })),
-          },
-        ],
+        tooltip: { trigger: 'axis', valueFormatter: v => (v >= 0 ? '+' : '') + Number(v).toFixed(2) + '%' },
+        legend: { type: 'scroll', bottom: 0, textStyle: { fontSize: 11 } },
+        grid: { left: 52, right: 18, top: 18, bottom: 40 },
+        xAxis: { type: 'category', data: dates.map(d => d.slice(5)), axisLabel: { fontSize: 11 } },
+        yAxis: { type: 'value', axisLabel: { fontSize: 11, formatter: '{value}%' }, splitLine: { lineStyle: { color: '#F1F5F9' } } },
+        series,
       }, true);
+    },
+    renderAllSimStockCharts() {
+      const stocks = this.simFilteredStocks || [];
+      const dates = (this.simData && this.simData.dates) || [];
+      if (!stocks.length || !dates.length || typeof echarts === 'undefined') return;
+      stocks.forEach(s => {
+        const el = document.getElementById('sim-stock-chart-' + s.stock_code);
+        if (!el || !s.trend_30d) return;
+        const chart = echarts.getInstanceByDom(el) || echarts.init(el);
+        const tr = s.trend_30d;
+        const xLabels = (tr.dates || dates).map(d => d.slice(5));
+        chart.setOption({
+          animation: false,
+          tooltip: { trigger: 'axis', axisPointer: { type: 'cross' } },
+          legend: { top: 0, textStyle: { fontSize: 11 } },
+          grid: [
+            { left: 48, right: 50, top: 28, height: '52%' },
+            { left: 48, right: 50, top: '74%', height: '18%' },
+          ],
+          xAxis: [
+            { type: 'category', data: xLabels, gridIndex: 0, axisLabel: { show: false } },
+            { type: 'category', data: xLabels, gridIndex: 1, axisLabel: { fontSize: 10 } },
+          ],
+          yAxis: [
+            { type: 'value', name: '价', scale: true, gridIndex: 0, axisLabel: { fontSize: 10 }, splitLine: { lineStyle: { color: '#F1F5F9' } } },
+            { type: 'value', name: '累计%', scale: true, gridIndex: 0, axisLabel: { fontSize: 10, formatter: '{value}%' }, splitLine: { show: false } },
+            { type: 'value', name: '日%', gridIndex: 1, axisLabel: { fontSize: 9, formatter: '{value}%' }, splitLine: { lineStyle: { color: '#F1F5F9' } } },
+          ],
+          series: [
+            { name: '收盘价', type: 'line', xAxisIndex: 0, yAxisIndex: 0, smooth: false, showSymbol: true, symbolSize: 3, lineStyle: { width: 2, color: '#1565C0' }, itemStyle: { color: '#1565C0' }, data: tr.closes || [] },
+            { name: 'MA5', type: 'line', xAxisIndex: 0, yAxisIndex: 0, smooth: true, showSymbol: false, lineStyle: { width: 1.3, color: '#F9A825' }, itemStyle: { color: '#F9A825' }, data: tr.ma5 || [] },
+            { name: 'MA20', type: 'line', xAxisIndex: 0, yAxisIndex: 0, smooth: true, showSymbol: false, lineStyle: { width: 1.3, color: '#7E57C2', type: 'dashed' }, itemStyle: { color: '#7E57C2' }, data: tr.ma20 || [] },
+            { name: '30日累计涨幅', type: 'line', xAxisIndex: 0, yAxisIndex: 1, smooth: true, showSymbol: false, lineStyle: { width: 1.8, color: '#DC2626' }, itemStyle: { color: '#DC2626' }, areaStyle: { color: 'rgba(220,38,38,0.08)' }, data: tr.cum_pcts || [] },
+            {
+              name: '日涨跌幅',
+              type: 'bar',
+              xAxisIndex: 1,
+              yAxisIndex: 2,
+              data: (tr.daily_pcts || []).map(v => ({ value: v, itemStyle: { color: v >= 0 ? '#D32F2F' : '#2E7D32' } })),
+            },
+          ],
+        }, true);
+      });
     },
     async loadStockPool() {
       this.stockPoolLoading = true;
@@ -4911,9 +4862,13 @@ window.addEventListener('error', (ev) => {
 window.addEventListener('resize', () => {
   // 独立 K 线页里没有 #chart（详情面板未渲染），必须先判空，
   // 否则 getInstanceByDom(null) 会在 echarts 内部对 null 读 getAttribute 抛异常
-  ['chart', 'sim-concept-chart', 'sim-stock-chart'].forEach(id => {
+  ['chart', 'sim-concept-chart', 'sim-compare-chart'].forEach(id => {
     const el = document.getElementById(id);
     const c = el ? echarts.getInstanceByDom(el) : null;
+    if (c && !c.isDisposed()) c.resize();
+  });
+  document.querySelectorAll('[id^="sim-stock-chart-"]').forEach(el => {
+    const c = echarts.getInstanceByDom(el);
     if (c && !c.isDisposed()) c.resize();
   });
   // 独立页自己的主图也要跟着窗口变化
