@@ -1945,6 +1945,47 @@ footer{height:26px;flex:0 0 26px;background:#FAFBFC;border-top:1px solid var(--b
       </table>
     </div>
 
+    <div style="display:flex;align-items:center;justify-content:space-between;margin:16px 0 8px">
+      <h3 class="sec-h" style="margin:0">人员登录日志（最近 50 条）</h3>
+      <button class="mini-btn" @click="loadOps">刷新日志</button>
+    </div>
+    <div class="card">
+      <table class="grid-table">
+        <thead>
+          <tr>
+            <th class="mono">登录时间</th><th>账号 / 姓名</th><th>角色</th>
+            <th>登录端</th><th>状态</th><th class="mono">来源 IP</th><th>说明</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="lg in loginLogs" :key="lg.log_id">
+            <td class="mono" style="color:#64748B;white-space:nowrap">{{ (lg.login_time || '').replace('T',' ').slice(0, 19) }}</td>
+            <td style="white-space:nowrap">
+              <b>{{ lg.username }}</b>
+              <span v-if="lg.display_name" style="color:#64748B;margin-left:4px">({{ lg.display_name }})</span>
+            </td>
+            <td style="white-space:nowrap">
+              <span v-if="lg.role" class="tag">{{ lg.role === 'admin' ? '管理员' : '普通用户' }}</span>
+              <span v-else style="color:#9CA3AF">—</span>
+            </td>
+            <td style="white-space:nowrap">
+              <span class="tag">{{ lg.client_type === 'mobile' ? '手机 App' : 'Web 网页' }}</span>
+            </td>
+            <td style="white-space:nowrap">
+              <span class="badge" :class="lg.status === 'success' ? 'ok' : 'stop'">
+                {{ lg.status === 'success' ? '成功' : '失败' }}
+              </span>
+            </td>
+            <td class="mono" style="color:#475569;white-space:nowrap">{{ lg.ip_address || '—' }}</td>
+            <td style="color:#B91C1C;font-size:12px">{{ lg.fail_reason || '—' }}</td>
+          </tr>
+          <tr v-if="!loginLogs.length">
+            <td colspan="7" style="text-align:center;color:#9CA3AF;padding:24px">暂无登录日志（新登录记录将自动采集）</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
     <h3 class="sec-h">系统设置</h3>
     <div class="card">
       <div class="setting-row">
@@ -2394,6 +2435,7 @@ createApp({
       tasks: [],
       jobs: [],
       dq: [],
+      loginLogs: [],
       themeUs: false,
       running: [],
       backfillStart: '1990-01-01',
@@ -4698,18 +4740,20 @@ createApp({
     },
     async loadOps() {
       try {
-        const [t, d, s, st, jb] = await Promise.all([
+        const [t, d, s, st, jb, lg] = await Promise.all([
           this.api('/api/v1/tasks?limit=20'),
           this.api('/api/v1/dq/issues?limit=50'),
           this.api('/api/v1/stats'),
           this.api('/api/v1/tasks/status'),
-          this.api('/api/v1/scheduler')
+          this.api('/api/v1/scheduler'),
+          this.api('/api/v1/auth/login-logs?limit=50')
         ]);
         this.tasks = t.items;
         this.dq = d.items;
         this.stats = s;
         this.running = st.running;
         this.jobs = jb.jobs || [];
+        this.loginLogs = (lg && lg.items) || [];
       } catch (e) { this.error = e.message; }
     },
     // 「补历史」的起始日可选，描述跟着日期走

@@ -408,6 +408,26 @@ def _ensure_user_table() -> None:
                 """
             )
         )
+        conn.execute(
+            text(
+                """
+                CREATE TABLE IF NOT EXISTS sys_login_log (
+                    log_id BIGINT AUTO_INCREMENT PRIMARY KEY,
+                    username VARCHAR(64) NOT NULL,
+                    display_name VARCHAR(64) NOT NULL DEFAULT '',
+                    role VARCHAR(16) NOT NULL DEFAULT '',
+                    client_type VARCHAR(16) NOT NULL DEFAULT 'web',
+                    ip_address VARCHAR(64) NOT NULL DEFAULT '',
+                    user_agent VARCHAR(255) NOT NULL DEFAULT '',
+                    status VARCHAR(16) NOT NULL DEFAULT 'success',
+                    fail_reason VARCHAR(128) NOT NULL DEFAULT '',
+                    login_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    KEY idx_login_time (login_time),
+                    KEY idx_login_user (username, login_time)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='人员登录日志'
+                """
+            )
+        )
         cnt = conn.execute(text("SELECT COUNT(*) FROM sys_user")).scalar() or 0
         if cnt == 0:
             conn.execute(
@@ -1405,32 +1425,102 @@ class LoginIn(BaseModel):
     client_type: str = "web"
 
 
+def _client_ip(request: Request) -> str:
+    xff = request.headers.get("x-forwarded-for", "").strip()
+    if xff:
+        return xff.split(",")[0].strip()[:64]
+    xri = request.headers.get("x-real-ip", "").strip()
+    if xri:
+        return xri[:64]
+    return (request.client.host if request.client else "")[:64]
+
+
+def _record_login_log(
+    request: Request,
+    username: str,
+    display_name: str,
+    role: str,
+    client_type: str,
+    status: str,
+    fail_reason: str = "",
+) -> None:
+    try:
+        from sqlalchemy import text
+
+        ua = (request.headers.get("user-agent") or "")[:250]
+        ip = _client_ip(request)
+        with db.engine.begin() as conn:
+            conn.execute(
+                text(
+                    """
+                    INSERT INTO sys_login_log
+                        (username, display_name, role, client_type, ip_address, user_agent, status, fail_reason)
+                    VALUES (:u, :d, :r, :ct, :ip, :ua, :st, :fr)
+                    """
+                ),
+                {
+                    "u": (username or "")[:64],
+                    "d": (display_name or "")[:64],
+                    "r": (role or "")[:16],
+                    "ct": (client_type or "web")[:16],
+                    "ip": ip,
+                    "ua": ua,
+                    "st": status[:16],
+                    "fr": (fail_reason or "")[:128],
+                },
+            )
+    except Exception:  # noqa: BLE001
+        pass
+
+
 @app.post("/api/v1/auth/login")
-def auth_login(body: LoginIn):
+def auth_login(body: LoginIn, request: Request):
+    uname = body.username.strip()
+    ctype = (body.client_type or "web").strip()
     df = db.query_df(
         "SELECT user_id, username, password_hash, display_name, role, is_active "
         "FROM sys_user WHERE username = :u LIMIT 1",
-        {"u": body.username.strip()},
+        {"u": uname},
     )
     if df.empty:
+        _record_login_log(request, uname, "", "", ctype, "failed", "账号不存在")
         raise HTTPException(status_code=401, detail="用户名或密码错误")
     u = df.iloc[0]
+    dname = str(u["display_name"] or "")
+    role = str(u["role"] or "")
     if int(u["is_active"]) != 1:
+        _record_login_log(request, str(u["username"]), dname, role, ctype, "failed", "该账号已被禁用")
         raise HTTPException(status_code=403, detail="该账号已被禁用")
     if not _verify_password(body.password, str(u["password_hash"])):
+        _record_login_log(request, str(u["username"]), dname, role, ctype, "failed", "密码错误")
         raise HTTPException(status_code=401, detail="用户名或密码错误")
-    role = str(u["role"])
-    ttl = config.AUTH_MOBILE_EXPIRE_SECONDS if body.client_type == "mobile" else config.AUTH_EXPIRE_SECONDS
+    _record_login_log(request, str(u["username"]), dname, role, ctype, "success", "")
+    ttl = config.AUTH_MOBILE_EXPIRE_SECONDS if ctype == "mobile" else config.AUTH_EXPIRE_SECONDS
     return {
         "access_token": _issue_token(str(u["username"]), role, expire_seconds=ttl),
         "token_type": "bearer",
         "user": {
             "user_id": int(u["user_id"]),
             "username": str(u["username"]),
-            "display_name": str(u["display_name"]),
+            "display_name": dname,
             "role": role,
         },
     }
+
+
+@app.get("/api/v1/auth/login-logs")
+def auth_login_logs(request: Request, limit: int = 50):
+    _require_admin(request, "仅管理员可查看人员登录日志")
+    lim = max(1, min(int(limit), 200))
+    df = db.query_df(
+        f"""
+        SELECT log_id, username, display_name, role, client_type, ip_address, status, fail_reason, login_time
+        FROM sys_login_log
+        ORDER BY log_id DESC
+        LIMIT {lim}
+        """
+    )
+    return {"items": _clean(df)}
 
 
 @app.get("/api/v1/auth/me")
