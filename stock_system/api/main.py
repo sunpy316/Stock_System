@@ -38,6 +38,14 @@ from ..screener.concept_sim import (
     query_concept_simulation,
     run_concept_simulation,
 )
+from ..screener.sim_trade import (
+    create_sim_trade,
+    delete_sim_trade,
+    ensure_sim_trade_table,
+    get_single_quote,
+    list_sim_trades,
+    sell_sim_trade,
+)
 from ..screener.etf_launch import ensure_etf_table, query_etf_signals, run_etf_scan
 from ..screener.launch_pool import (
     ensure_pool_table,
@@ -327,6 +335,11 @@ async def lifespan(app: FastAPI):
         ensure_concept_sim_table()
     except Exception as exc:  # noqa: BLE001
         print(f"[startup] 初始化模拟个股快照表失败：{exc}", flush=True)
+
+    try:
+        ensure_sim_trade_table()
+    except Exception as exc:  # noqa: BLE001
+        print(f"[startup] 初始化模拟交易明细表失败：{exc}", flush=True)
 
     scheduler.start()
     try:
@@ -1685,6 +1698,87 @@ def trigger_concept_sim(force_sync: bool = False):
     )
     t.start()
     return {"ok": True, "started": True, "message": "已启动近 30 日强势概念与领涨个股统计，请稍候自动刷新"}
+
+
+class SimTradeCreateIn(BaseModel):
+    stock_code: str
+    buy_price: float
+    shares: int
+    note: str = ""
+
+
+class SimTradeSellIn(BaseModel):
+    sell_price: float
+    note: Optional[str] = None
+
+
+def _current_username(request: Request) -> str:
+    u = getattr(request.state, "user", None) or {}
+    return str(u.get("sub") or config.AUTH_USERNAME or "admin")
+
+
+@app.get("/api/v1/sim-trades")
+def api_list_sim_trades(request: Request, status: str = "ALL"):
+    """查询当前用户的模拟交易明细（未卖出持仓自动拉取实时价计算浮动盈亏）。"""
+    try:
+        return list_sim_trades(username=_current_username(request), status=status)
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(status_code=500, detail=str(exc))
+
+
+@app.get("/api/v1/sim-trades/quote/{code}")
+def api_sim_trade_quote(code: str):
+    """查询单只股票名称、市场与实时价，用于录入表单快速填充。"""
+    try:
+        return get_single_quote(code)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(status_code=500, detail=str(exc))
+
+
+@app.post("/api/v1/sim-trades")
+def api_create_sim_trade(body: SimTradeCreateIn, request: Request):
+    """新增一条模拟交易买入明细（深证/上证手续费万分之一一并计入成本）。"""
+    try:
+        item = create_sim_trade(
+            username=_current_username(request),
+            stock_code=body.stock_code,
+            buy_price=body.buy_price,
+            shares=body.shares,
+            note=body.note,
+        )
+        return {"ok": True, "item": item}
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(status_code=500, detail=str(exc))
+
+
+@app.post("/api/v1/sim-trades/{trade_id}/sell")
+def api_sell_sim_trade(trade_id: int, body: SimTradeSellIn, request: Request):
+    """卖出平仓（扣除卖出万分之一手续费并锁定最终净盈亏）。"""
+    try:
+        item = sell_sim_trade(
+            username=_current_username(request),
+            trade_id=trade_id,
+            sell_price=body.sell_price,
+            note=body.note,
+        )
+        return {"ok": True, "item": item}
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(status_code=500, detail=str(exc))
+
+
+@app.delete("/api/v1/sim-trades/{trade_id}")
+def api_delete_sim_trade(trade_id: int, request: Request):
+    """删除一条模拟交易明细。"""
+    ok = delete_sim_trade(username=_current_username(request), trade_id=trade_id)
+    if not ok:
+        raise HTTPException(status_code=404, detail="交易记录不存在")
+    return {"ok": True}
 
 
 @app.get("/health")

@@ -517,6 +517,20 @@ footer{height:26px;flex:0 0 26px;background:#FAFBFC;border-top:1px solid var(--b
 .sim-sel-row{background:#EFF6FF!important}
 .sim-reason-box{background:#F8FAFC;border:1px solid #E2E8F0;border-radius:8px;padding:10px 12px;margin-bottom:10px;
   font-size:12.5px;line-height:1.55;color:#1E293B}
+.trade-form{display:grid;grid-template-columns:1.2fr 1fr 1fr 1.2fr auto;gap:10px;align-items:end}
+.trade-field label{display:block;font-size:11.5px;color:#64748B;margin-bottom:4px;font-weight:600}
+.trade-field input{width:100%;height:34px;border:1px solid var(--border-strong);border-radius:6px;padding:0 10px;font-size:13px;background:#fff}
+.trade-field input:focus{outline:none;border-color:var(--primary)}
+.trade-preview{margin-top:10px;padding:8px 12px;background:#F8FAFC;border:1px dashed #CBD5E1;border-radius:6px;
+  font-size:12px;color:#334155;display:flex;flex-wrap:wrap;gap:14px;align-items:center}
+.trade-badge-hold{display:inline-block;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;background:#EFF6FF;color:#1D4ED8;border:1px solid #BFDBFE}
+.trade-badge-sold{display:inline-block;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;background:#F1F5F9;color:#64748B;border:1px solid #E2E8F0}
+.trade-live-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#16A34A;margin-right:5px;vertical-align:middle}
+.trade-idle-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#94A3B8;margin-right:5px;vertical-align:middle}
+@media (max-width: 900px){
+  .trade-form{grid-template-columns:1fr 1fr!important}
+  .trade-form .trade-submit-wrap{grid-column:1 / -1}
+}
 </style>
 </head>
 <body>
@@ -555,6 +569,7 @@ footer{height:26px;flex:0 0 26px;background:#FAFBFC;border-top:1px solid var(--b
     <button :class="{on: view==='stock_launch'}" @click="switchView('stock_launch')">个股启动</button>
     <button :class="{on: view==='etf'}" @click="switchView('etf')">ETF启动</button>
     <button :class="{on: view==='sim'}" @click="switchView('sim')">模拟个股</button>
+    <button :class="{on: view==='trade'}" @click="switchView('trade')">模拟交易明细</button>
     <button :class="{on: view==='strategy'}" @click="switchView('strategy')">策略管理</button>
     <button :class="{on: view==='watch'}" @click="switchView('watch')">自选股</button>
     <button v-if="!currentUser.auth_enabled || currentUser.role==='admin'" :class="{on: view==='data'}" @click="switchView('data')">数据管理</button>
@@ -1534,6 +1549,251 @@ footer{height:26px;flex:0 0 26px;background:#FAFBFC;border-top:1px solid var(--b
     </div>
   </section>
 
+  <!-- 模拟交易明细 -->
+  <section v-if="view==='trade'" class="page">
+    <div class="pool-bar sim-head-row" style="justify-content:space-between">
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+        <b style="font-size:14.5px;color:#0F172A">模拟交易明细</b>
+        <span class="sig-pill" :style="tradeData.is_trading_time ? 'background:#F0FDF4;color:#15803D;border-color:#BBF7D0' : ''">
+          <span :class="tradeData.is_trading_time ? 'trade-live-dot' : 'trade-idle-dot'"></span>
+          {{ tradeData.is_trading_time ? '交易时间 · 每分钟自动刷新盈利' : '非交易时间 · 可手动刷新' }}
+        </span>
+        <span v-if="tradeData.server_time" style="font-size:11.5px;color:#94A3B8">
+          最近刷新 {{ tradeData.server_time.slice(11, 19) }}
+        </span>
+      </div>
+      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+        <button class="pool-tab" :class="{on: tradeFilter==='ALL'}" @click="tradeFilter='ALL'; loadSimTrades()">全部</button>
+        <button class="pool-tab" :class="{on: tradeFilter==='HOLDING'}" @click="tradeFilter='HOLDING'; loadSimTrades()">持仓中</button>
+        <button class="pool-tab" :class="{on: tradeFilter==='SOLD'}" @click="tradeFilter='SOLD'; loadSimTrades()">已卖出</button>
+        <button class="btn primary" :disabled="tradeLoading" @click="loadSimTrades()">
+          {{ tradeLoading ? '刷新中…' : '立即刷新行情' }}
+        </button>
+      </div>
+    </div>
+
+    <div class="pool-cards">
+      <div class="card-stat">
+        <span>持仓 / 已卖</span>
+        <b>{{ (tradeData.summary && tradeData.summary.holding_count) || 0 }} / {{ (tradeData.summary && tradeData.summary.sold_count) || 0 }}</b>
+      </div>
+      <div class="card-stat">
+        <span>持仓总成本(含费)</span>
+        <b>{{ fmtMoney(tradeData.summary && tradeData.summary.holding_cost) }}</b>
+      </div>
+      <div class="card-stat">
+        <span>当前总市值</span>
+        <b>{{ fmtMoney(tradeData.summary && tradeData.summary.holding_mv) }}</b>
+      </div>
+      <div class="card-stat">
+        <span>实时浮动盈亏</span>
+        <b :class="cls(tradeData.summary && tradeData.summary.holding_profit)">
+          {{ fmtSignedMoney(tradeData.summary && tradeData.summary.holding_profit) }}
+        </b>
+      </div>
+      <div class="card-stat">
+        <span>已实现净盈亏</span>
+        <b :class="cls(tradeData.summary && tradeData.summary.realized_profit)">
+          {{ fmtSignedMoney(tradeData.summary && tradeData.summary.realized_profit) }}
+        </b>
+      </div>
+    </div>
+
+    <!-- 添加交易明细表单 -->
+    <div class="card" style="padding:14px 16px">
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;margin-bottom:10px">
+        <b style="font-size:13.5px;color:#0F172A">＋ 添加模拟交易明细（买入建仓）</b>
+        <span style="font-size:11.5px;color:#64748B">深证 / 上证手续费统一按万分之一（0.01%）计入成本</span>
+      </div>
+      <div class="trade-form">
+        <div class="trade-field">
+          <label>个股代码（6位）</label>
+          <input v-model.trim="tradeForm.stock_code" maxlength="6" placeholder="如 600519 或 000001"
+                 @input="onTradeCodeInput" @keyup.enter="submitSimTrade">
+        </div>
+        <div class="trade-field">
+          <label>买入价格（元）</label>
+          <input v-model="tradeForm.buy_price" type="number" step="0.01" min="0" placeholder="输入成交价"
+                 @keyup.enter="submitSimTrade">
+        </div>
+        <div class="trade-field">
+          <label>买入股数（股）</label>
+          <input v-model="tradeForm.shares" type="number" step="100" min="1" placeholder="如 1000"
+                 @keyup.enter="submitSimTrade">
+        </div>
+        <div class="trade-field">
+          <label>备注（选填）</label>
+          <input v-model.trim="tradeForm.note" placeholder="如 突破买点 / 均线低吸"
+                 @keyup.enter="submitSimTrade">
+        </div>
+        <div class="trade-submit-wrap">
+          <button class="btn primary" style="height:34px;padding:0 18px;width:100%" :disabled="tradeSubmitting" @click="submitSimTrade">
+            {{ tradeSubmitting ? '提交中…' : '添加交易明细' }}
+          </button>
+        </div>
+      </div>
+
+      <div v-if="tradeQuoteHint" style="margin-top:8px;font-size:12px;color:#1E40AF;display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+        <span>
+          已识别：<b>{{ tradeQuoteHint.stock_name }}</b> ({{ tradeQuoteHint.market }}.{{ tradeQuoteHint.stock_code }})
+          <template v-if="tradeQuoteHint.price">
+            · 最新价 <b>¥{{ num(tradeQuoteHint.price, 2) }}</b>
+            <span v-if="tradeQuoteHint.pct_chg !== null" :class="cls(tradeQuoteHint.pct_chg)">({{ pct(tradeQuoteHint.pct_chg) }})</span>
+          </template>
+        </span>
+        <button v-if="tradeQuoteHint.price" class="mini-btn" @click="tradeForm.buy_price = String(tradeQuoteHint.price)">
+          填入最新价
+        </button>
+      </div>
+      <div v-if="tradeFormErr" style="margin-top:8px;font-size:12px;color:#DC2626">{{ tradeFormErr }}</div>
+
+      <div v-if="tradePreview" class="trade-preview">
+        <span>买入金额：<b>¥{{ fmtMoney(tradePreview.buyAmt) }}</b></span>
+        <span>手续费(万分之一)：<b>¥{{ num(tradePreview.buyFee, 2) }}</b></span>
+        <span>含费总成本：<b style="color:#0F172A">¥{{ fmtMoney(tradePreview.totalCost) }}</b></span>
+        <span>含费成本价：<b>¥{{ num(tradePreview.costPrice, 4) }}/股</b></span>
+      </div>
+    </div>
+
+    <!-- 明细列表：PC 表格 -->
+    <div class="card pool-desk-table">
+      <table class="grid-table">
+        <thead>
+          <tr>
+            <th>状态</th><th>代码 / 简称</th><th class="num">买入价 / 股数</th>
+            <th class="num">手续费(0.01%)</th><th class="num">含费总成本 / 成本价</th>
+            <th class="num">最新价 / 卖出价</th><th class="num">市值 / 卖出额</th>
+            <th class="num">盈利金额 / 比例</th><th>时间 / 备注</th><th class="act">操作</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="t in (tradeData.items || [])" :key="t.trade_id">
+            <td style="white-space:nowrap">
+              <span :class="t.status === 'HOLDING' ? 'trade-badge-hold' : 'trade-badge-sold'">
+                {{ t.status === 'HOLDING' ? '持仓中' : '已卖出' }}
+              </span>
+            </td>
+            <td style="white-space:nowrap">
+              <div><b>{{ t.stock_name }}</b> <span class="tag">{{ t.market }}</span></div>
+              <div class="code" style="margin-top:2px">{{ t.stock_code }}</div>
+            </td>
+            <td class="num" style="white-space:nowrap">
+              <div><b>{{ num(t.buy_price, 2) }}</b> × {{ t.shares }}股</div>
+              <div style="font-size:11px;color:#64748B">成交 ¥{{ fmtMoney(t.buy_amount) }}</div>
+            </td>
+            <td class="num" style="white-space:nowrap">
+              <div>买 ¥{{ num(t.buy_fee, 2) }}</div>
+              <div v-if="t.status === 'SOLD'" style="font-size:11px;color:#64748B">卖 ¥{{ num(t.sell_fee, 2) }}</div>
+            </td>
+            <td class="num" style="white-space:nowrap">
+              <div><b>¥{{ fmtMoney(t.total_cost) }}</b></div>
+              <div style="font-size:11px;color:#64748B">成本 {{ num(t.cost_price, 4) }}</div>
+            </td>
+            <td class="num" style="white-space:nowrap">
+              <div><b>{{ num(t.current_price, 2) }}</b></div>
+              <div v-if="t.status === 'HOLDING' && t.current_pct_chg !== null" :class="cls(t.current_pct_chg)" style="font-size:11px">
+                日 {{ pct(t.current_pct_chg) }}
+              </div>
+              <div v-else-if="t.status === 'SOLD'" style="font-size:11px;color:#64748B">已平仓</div>
+            </td>
+            <td class="num" style="white-space:nowrap">
+              <div><b>¥{{ fmtMoney(t.market_value) }}</b></div>
+            </td>
+            <td class="num" style="white-space:nowrap">
+              <div :class="cls(t.profit_amount)" style="font-size:14px"><b>{{ fmtSignedMoney(t.profit_amount) }}</b></div>
+              <div :class="cls(t.profit_pct)" style="font-size:11.5px">{{ pct(t.profit_pct) }}</div>
+            </td>
+            <td style="max-width:190px;font-size:11.5px;color:#475569">
+              <div>买 {{ (t.buy_time || '').slice(5, 16) }}</div>
+              <div v-if="t.sell_time" style="color:#64748B">卖 {{ t.sell_time.slice(5, 16) }}</div>
+              <div v-if="t.note" style="color:#334155;margin-top:2px">{{ t.note }}</div>
+            </td>
+            <td class="act">
+              <button v-if="t.status === 'HOLDING'" class="mini-btn on" @click="openSellModal(t)">卖出</button>
+              <button class="mini-btn" @click="openTradeStock(t)">K线</button>
+              <button class="mini-btn danger" @click="delSimTrade(t)">删除</button>
+            </td>
+          </tr>
+          <tr v-if="!(tradeData.items || []).length">
+            <td colspan="10" style="text-align:center;color:#94A3B8;padding:28px">
+              暂无模拟交易明细，请在上方输入个股代码、价格与股数添加第一笔交易
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- 明细列表：手机端原生卡片 -->
+    <div class="pool-mob-list">
+      <div v-for="t in (tradeData.items || [])" :key="'mt-'+t.trade_id" class="pool-mob-card">
+        <div class="pmc-top">
+          <div class="pmc-left">
+            <div class="pmc-title">
+              <span :class="t.status === 'HOLDING' ? 'trade-badge-hold' : 'trade-badge-sold'">
+                {{ t.status === 'HOLDING' ? '持仓中' : '已卖出' }}
+              </span>
+              <b>{{ t.stock_name }}</b>
+              <span class="pmc-code">{{ t.stock_code }}</span>
+              <span class="tag">{{ t.market }}</span>
+            </div>
+            <div style="font-size:11.5px;color:#64748B;margin-top:4px">
+              买 {{ num(t.buy_price, 2) }} × {{ t.shares }}股 · 手续费 ¥{{ num(t.buy_fee, 2) }}
+            </div>
+          </div>
+          <div class="pmc-right">
+            <div class="pmc-price" :class="cls(t.profit_amount)">{{ fmtSignedMoney(t.profit_amount) }}</div>
+            <div class="pmc-pct" :class="cls(t.profit_pct)">{{ pct(t.profit_pct) }}</div>
+          </div>
+        </div>
+        <div class="pmc-metrics">
+          <div><span>含费总成本</span><b>¥{{ fmtMoney(t.total_cost) }}</b></div>
+          <div><span>{{ t.status === 'HOLDING' ? '最新价' : '卖出价' }}</span><b>{{ num(t.current_price, 2) }}</b></div>
+          <div><span>{{ t.status === 'HOLDING' ? '当前市值' : '卖出金额' }}</span><b>¥{{ fmtMoney(t.market_value) }}</b></div>
+        </div>
+        <div v-if="t.note || t.buy_time" style="font-size:11.5px;color:#64748B;margin-top:6px">
+          买入：{{ (t.buy_time || '').slice(5, 16) }}
+          <span v-if="t.sell_time"> · 卖出：{{ t.sell_time.slice(5, 16) }}</span>
+          <span v-if="t.note"> · {{ t.note }}</span>
+        </div>
+        <div style="margin-top:8px;display:flex;justify-content:flex-end;gap:8px">
+          <button v-if="t.status === 'HOLDING'" class="mini-btn on" @click="openSellModal(t)">卖出平仓</button>
+          <button class="mini-btn" @click="openTradeStock(t)">K线</button>
+          <button class="mini-btn danger" @click="delSimTrade(t)">删除</button>
+        </div>
+      </div>
+      <div v-if="!(tradeData.items || []).length" class="pool-mob-card" style="text-align:center;color:#94A3B8;padding:24px">
+        暂无模拟交易明细，请在上方添加
+      </div>
+    </div>
+
+    <!-- 卖出平仓弹窗 -->
+    <div class="mask" v-if="sellModal && sellTarget" style="background:rgba(15,23,42,.45);z-index:95" @click.self="sellModal=false">
+      <div style="width:92%;max-width:380px;background:#fff;border-radius:12px;padding:20px;box-shadow:0 12px 32px rgba(0,0,0,.18)">
+        <div style="font-size:15px;font-weight:700;margin-bottom:4px">
+          卖出平仓 · {{ sellTarget.stock_name }} ({{ sellTarget.stock_code }})
+        </div>
+        <div style="font-size:12px;color:#64748B;margin-bottom:14px">
+          持仓 {{ sellTarget.shares }} 股 · 含费总成本 ¥{{ fmtMoney(sellTarget.total_cost) }}（成本价 {{ num(sellTarget.cost_price, 4) }}）
+        </div>
+        <div class="trade-field" style="margin-bottom:10px">
+          <label>卖出价格（元）</label>
+          <input v-model="sellPriceInput" type="number" step="0.01" min="0" placeholder="输入卖出成交价" @keyup.enter="confirmSellTrade">
+        </div>
+        <div v-if="sellPreview" class="trade-preview" style="margin-top:0;margin-bottom:14px">
+          <div>卖出金额：<b>¥{{ fmtMoney(sellPreview.sellAmt) }}</b></div>
+          <div>卖出手续费(0.01%)：<b>¥{{ num(sellPreview.sellFee, 2) }}</b></div>
+          <div>预计净盈亏：<b :class="cls(sellPreview.netProfit)">{{ fmtSignedMoney(sellPreview.netProfit) }} ({{ pct(sellPreview.netPct) }})</b></div>
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:8px">
+          <button class="btn" @click="sellModal=false">取消</button>
+          <button class="btn primary" :disabled="sellBusy" @click="confirmSellTrade">
+            {{ sellBusy ? '提交中…' : '确认卖出' }}
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <!-- 数据管理 -->
   <section v-if="view==='data'" class="page">
     <div class="cards">
@@ -2133,6 +2393,17 @@ createApp({
       simSelectedCode: '',
       simChartMode: 'single',
       simCompareN: 10,
+      tradeData: { items: [], summary: {}, is_trading_time: false, server_time: '' },
+      tradeFilter: 'ALL',
+      tradeLoading: false,
+      tradeSubmitting: false,
+      tradeForm: { stock_code: '', buy_price: '', shares: 100, note: '' },
+      tradeQuoteHint: null,
+      tradeFormErr: '',
+      sellModal: false,
+      sellTarget: null,
+      sellPriceInput: '',
+      sellBusy: false,
       taskButtons: [
         { key: 'stock_list', task: 'stock_list', name: '股票列表', desc: '沪深北全市场代码、名称、上市日期、股本', action: '同步' },
         { key: 'shares', task: 'shares', name: '股本补齐', desc: '沪市与北交所无股本，用快照市值反推', action: '补齐' },
@@ -2196,6 +2467,28 @@ createApp({
       if (!list.length) return null;
       const sum = list.reduce((acc, s) => acc + Number(s.cum_pct_30d || 0), 0);
       return sum / list.length;
+    },
+    tradePreview() {
+      const bp = Number(this.tradeForm.buy_price);
+      const sh = parseInt(this.tradeForm.shares, 10);
+      if (!bp || bp <= 0 || !sh || sh <= 0) return null;
+      const buyAmt = Math.round(bp * sh * 100) / 100;
+      const buyFee = Math.round(buyAmt * 0.0001 * 100) / 100;
+      const totalCost = Math.round((buyAmt + buyFee) * 100) / 100;
+      const costPrice = totalCost / sh;
+      return { buyAmt, buyFee, totalCost, costPrice };
+    },
+    sellPreview() {
+      if (!this.sellTarget) return null;
+      const sp = Number(this.sellPriceInput);
+      const sh = Number(this.sellTarget.shares || 0);
+      const tc = Number(this.sellTarget.total_cost || 0);
+      if (!sp || sp <= 0 || !sh || !tc) return null;
+      const sellAmt = Math.round(sp * sh * 100) / 100;
+      const sellFee = Math.round(sellAmt * 0.0001 * 100) / 100;
+      const netProfit = Math.round((sellAmt - sellFee - tc) * 100) / 100;
+      const netPct = (netProfit / tc) * 100;
+      return { sellAmt, sellFee, netProfit, netPct };
     },
     pageStart() {
       return (this.page - 1) * this.pageSize;
@@ -2321,7 +2614,7 @@ createApp({
     await this.loadMeta();
     // 支持 #stock_launch / #etf / #watch / #strategy / #data 直接打开对应页，可加书签
     const h = (location.hash || '').replace('#', '');
-    if (['stock_launch', 'etf', 'sim', 'strategy', 'watch', 'data', 'users'].indexOf(h) >= 0) this.switchView(h);
+    if (['stock_launch', 'etf', 'sim', 'trade', 'strategy', 'watch', 'data', 'users'].indexOf(h) >= 0) this.switchView(h);
     else this.applyTemplate();
 
     document.addEventListener('visibilitychange', () => {
@@ -3604,6 +3897,12 @@ createApp({
         else this.loadEtfPool();
       }
       if (v === 'sim') this.loadConceptSim(this.simDate);
+      if (v === 'trade') {
+        this.loadSimTrades();
+        this.startTradePolling();
+      } else {
+        this.stopTradePolling();
+      }
       if (v === 'strategy') this.loadStrategies();
       if (v === 'watch') this.loadWatchlist();
       if (v === 'users') this.loadUsers();
@@ -3645,6 +3944,138 @@ createApp({
         detail: [],
         external: true,
       });
+    },
+    async openTradeStock(t) {
+      await this.selectStock({
+        stock_code: t.stock_code,
+        stock_name: t.stock_name,
+        close_price: t.current_price,
+        pct_chg: t.current_pct_chg,
+        score: t.profit_pct,
+        detail: [],
+        external: true,
+      });
+    },
+    fmtMoney(v) {
+      if (v === null || v === undefined || isNaN(v)) return '0.00';
+      return Number(v).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    },
+    fmtSignedMoney(v) {
+      if (v === null || v === undefined || isNaN(v)) return '0.00';
+      const n = Number(v);
+      return (n > 0 ? '+' : '') + n.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    },
+    isClientTradingTime() {
+      const now = new Date();
+      const bj = new Date(now.getTime() + (now.getTimezoneOffset() + 480) * 60000);
+      const wd = bj.getDay();
+      if (wd === 0 || wd === 6) return false;
+      const hm = bj.getHours() * 100 + bj.getMinutes();
+      return (hm >= 915 && hm <= 1130) || (hm >= 1300 && hm <= 1505);
+    },
+    async loadSimTrades(silent) {
+      if (!silent) this.tradeLoading = true;
+      try {
+        const res = await this.api('/api/v1/sim-trades?status=' + encodeURIComponent(this.tradeFilter || 'ALL'));
+        this.tradeData = res || { items: [], summary: {}, is_trading_time: false, server_time: '' };
+      } catch (e) {
+        if (!silent) this.tradeFormErr = '加载交易明细失败：' + e.message;
+      } finally {
+        if (!silent) this.tradeLoading = false;
+      }
+    },
+    startTradePolling() {
+      this.stopTradePolling();
+      // 卖出前交易时间每分钟（60秒）自动刷新持仓实时盈利金额
+      this._tradeTimer = setInterval(() => {
+        if (this.view !== 'trade' || document.hidden) return;
+        const hasHolding = (this.tradeData && this.tradeData.summary && this.tradeData.summary.holding_count > 0);
+        if (!hasHolding) return;
+        if (this.isClientTradingTime() || (this.tradeData && this.tradeData.is_trading_time)) {
+          this.loadSimTrades(true);
+        }
+      }, 60000);
+    },
+    stopTradePolling() {
+      if (this._tradeTimer) {
+        clearInterval(this._tradeTimer);
+        this._tradeTimer = null;
+      }
+    },
+    async onTradeCodeInput() {
+      this.tradeFormErr = '';
+      const code = String(this.tradeForm.stock_code || '').trim();
+      if (!/^\d{6}$/.test(code)) {
+        this.tradeQuoteHint = null;
+        return;
+      }
+      try {
+        const q = await this.api('/api/v1/sim-trades/quote/' + code);
+        this.tradeQuoteHint = q;
+        if (q && q.price && !this.tradeForm.buy_price) {
+          this.tradeForm.buy_price = String(q.price);
+        }
+      } catch (e) {
+        this.tradeQuoteHint = null;
+      }
+    },
+    async submitSimTrade() {
+      this.tradeFormErr = '';
+      const code = String(this.tradeForm.stock_code || '').trim();
+      const bp = Number(this.tradeForm.buy_price);
+      const sh = parseInt(this.tradeForm.shares, 10);
+      if (!/^\d{6}$/.test(code)) { this.tradeFormErr = '请输入 6 位数字个股代码'; return; }
+      if (!bp || bp <= 0) { this.tradeFormErr = '请输入大于 0 的买入价格'; return; }
+      if (!sh || sh <= 0) { this.tradeFormErr = '请输入大于 0 的买入股数'; return; }
+      this.tradeSubmitting = true;
+      try {
+        await this.api('/api/v1/sim-trades', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ stock_code: code, buy_price: bp, shares: sh, note: this.tradeForm.note || '' }),
+        });
+        this.tradeForm = { stock_code: '', buy_price: '', shares: 100, note: '' };
+        this.tradeQuoteHint = null;
+        await this.loadSimTrades();
+      } catch (e) {
+        this.tradeFormErr = '添加失败：' + e.message;
+      } finally {
+        this.tradeSubmitting = false;
+      }
+    },
+    openSellModal(t) {
+      this.sellTarget = t;
+      this.sellPriceInput = t.current_price ? String(t.current_price) : String(t.buy_price);
+      this.sellModal = true;
+    },
+    async confirmSellTrade() {
+      if (!this.sellTarget) return;
+      const sp = Number(this.sellPriceInput);
+      if (!sp || sp <= 0) { alert('请输入大于 0 的卖出价格'); return; }
+      this.sellBusy = true;
+      try {
+        await this.api(`/api/v1/sim-trades/${this.sellTarget.trade_id}/sell`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ sell_price: sp }),
+        });
+        this.sellModal = false;
+        this.sellTarget = null;
+        await this.loadSimTrades();
+      } catch (e) {
+        alert('卖出失败：' + e.message);
+      } finally {
+        this.sellBusy = false;
+      }
+    },
+    async delSimTrade(t) {
+      if (!confirm(`确认删除 ${t.stock_name}(${t.stock_code}) 的该条交易明细吗？`)) return;
+      try {
+        await this.api(`/api/v1/sim-trades/${t.trade_id}`, { method: 'DELETE' });
+        await this.loadSimTrades();
+      } catch (e) {
+        alert('删除失败：' + e.message);
+      }
     },
     selectSimStock(s, scrollToChart) {
       this.simSelectedCode = s.stock_code;
