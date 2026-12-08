@@ -1,4 +1,19 @@
-# A股智能选股系统 · 数据底座（M1）
+# A股智能选股（A-Share Intelligent Stock Selection System）· 内部包说明
+
+> **当前版本**：`v0.6.0`（2026-12-08）  
+> 系统总览请见根目录 [../README.md](../README.md)，完整版本变更记录请见 [../CHANGELOG.md](../CHANGELOG.md)。
+
+## 一、核心模块概览
+
+除下方保留的 M1 数据底座原始设计细节外，当前 `stock_system` 包已完整包含以下业务子模块：
+- `api/`：FastAPI 服务（`main.py`）、Excel 导出（`exporter.py`）、JWT/HMAC 鉴权、人员管理（`sys_user`）与登录日志（`sys_login_log`）
+- `indicators/`：技术指标批量计算与扩展列管理
+- `screener/`：多条件筛选引擎（`engine.py`）、横截面缓存（`cross_section.py`）、T10/T11 模板（`templates.py`）、ETF 启动扫描（`etf_launch.py`）、个股/ETF 持续跟踪信号池（`launch_pool.py`）、30 日强势概念模拟个股（`concept_sim.py`）、模拟交易明细与账户核算（`sim_trade.py`）
+- `web/`：Vue 3 + ECharts 单页工作台（PC 与移动端自适应）
+
+---
+
+## 附：数据底座（M1）原始目录与设计文档
 
 对应《A股智能选股系统需求说明书》V1.2 的 M1 交付内容：数据模型、采集适配层、调度任务、质量校验。
 
