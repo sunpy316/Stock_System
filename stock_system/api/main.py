@@ -45,6 +45,7 @@ from ..screener.sim_trade import (
     get_single_quote,
     list_sim_trades,
     sell_sim_trade,
+    set_initial_capital,
 )
 from ..screener.etf_launch import ensure_etf_table, query_etf_signals, run_etf_scan
 from ..screener.launch_pool import (
@@ -1710,6 +1711,22 @@ class SimTradeCreateIn(BaseModel):
 class SimTradeSellIn(BaseModel):
     sell_price: float
     note: Optional[str] = None
+
+
+class SimAccountIn(BaseModel):
+    initial_capital: float
+
+
+@app.put("/api/v1/sim-trades/account")
+def api_update_sim_account(body: SimAccountIn, request: Request):
+    """设置当前用户的模拟账户初始本金。"""
+    try:
+        cap = set_initial_capital(_current_username(request), body.initial_capital)
+        return {"ok": True, "initial_capital": cap}
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(status_code=500, detail=str(exc))
 
 
 def _current_username(request: Request) -> str:

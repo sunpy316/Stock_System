@@ -54,6 +54,58 @@ def ensure_sim_trade_table() -> None:
                 """
             )
         )
+        conn.execute(
+            text(
+                """
+                CREATE TABLE IF NOT EXISTS fact_sim_account (
+                    username VARCHAR(64) NOT NULL PRIMARY KEY COMMENT '所属用户',
+                    initial_capital DECIMAL(16,2) NOT NULL DEFAULT 100000.00 COMMENT '账户初始本金(元)',
+                    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='模拟交易账户资金配置表'
+                """
+            )
+        )
+
+
+DEFAULT_INITIAL_CAPITAL = 100000.00
+
+
+def get_initial_capital(username: str) -> float:
+    """获取用户模拟账户初始本金（不存在则自动初始化默认 100,000 元）。"""
+    ensure_sim_trade_table()
+    u = username or "admin"
+    val = db.scalar("SELECT initial_capital FROM fact_sim_account WHERE username = :u", {"u": u})
+    if val is None:
+        with db.engine.begin() as conn:
+            conn.execute(
+                text(
+                    "INSERT IGNORE INTO fact_sim_account (username, initial_capital) VALUES (:u, :cap)"
+                ),
+                {"u": u, "cap": DEFAULT_INITIAL_CAPITAL},
+            )
+        return DEFAULT_INITIAL_CAPITAL
+    return round(float(val), 2)
+
+
+def set_initial_capital(username: str, initial_capital: float) -> float:
+    """设置用户模拟账户初始本金。"""
+    ensure_sim_trade_table()
+    cap = round(float(initial_capital), 2)
+    if cap <= 0:
+        raise ValueError("账户初始本金必须大于 0")
+    u = username or "admin"
+    with db.engine.begin() as conn:
+        conn.execute(
+            text(
+                """
+                INSERT INTO fact_sim_account (username, initial_capital)
+                VALUES (:u, :cap)
+                ON DUPLICATE KEY UPDATE initial_capital = VALUES(initial_capital)
+                """
+            ),
+            {"u": u, "cap": cap},
+        )
+    return cap
 
 
 def infer_market(code: str) -> str:
@@ -223,8 +275,8 @@ def create_sim_trade(
     if bp <= 0:
         raise ValueError("买入价格必须大于 0")
     sh = int(shares)
-    if sh <= 0:
-        raise ValueError("买入股数必须大于 0")
+    if sh < 100 or sh % 100 != 0:
+        raise ValueError("买入股数必须为 100 股的整数倍，且最低 100 股")
 
     df = db.query_df(
         "SELECT stock_name, market FROM dim_stock WHERE stock_code = :c",
@@ -241,6 +293,23 @@ def create_sim_trade(
     buy_fee = round(buy_amount * fee_rate, 2)
     total_cost = round(buy_amount + buy_fee, 2)
     cost_price = round(total_cost / sh, 4)
+
+    # 校验账户可用余额是否充足
+    u = username or "admin"
+    init_cap = get_initial_capital(u)
+    h_cost = float(db.scalar(
+        "SELECT COALESCE(SUM(total_cost), 0) FROM fact_sim_trade WHERE username = :u AND status = 'HOLDING'",
+        {"u": u},
+        default=0,
+    ) or 0)
+    r_profit = float(db.scalar(
+        "SELECT COALESCE(SUM(realized_profit), 0) FROM fact_sim_trade WHERE username = :u AND status = 'SOLD'",
+        {"u": u},
+        default=0,
+    ) or 0)
+    cash_balance = round(init_cap - h_cost + r_profit, 2)
+    if total_cost > cash_balance + 1e-6:
+        raise ValueError(f"账户余额不足：当前可用余额 ¥{cash_balance:,.2f}，本次含费总成本 ¥{total_cost:,.2f}")
 
     with db.engine.begin() as conn:
         res = conn.execute(
@@ -496,10 +565,19 @@ def list_sim_trades(username: str, status: str = "ALL") -> Dict[str, Any]:
         filtered = all_items
 
     holding_profit_pct = round(holding_profit * 100.0 / holding_cost, 2) if holding_cost > 0 else 0.0
+    initial_capital = get_initial_capital(username or "admin")
+    cash_balance = round(initial_capital - holding_cost + realized_profit_sum, 2)
+    total_assets = round(cash_balance + holding_mv, 2)
+    total_profit = round(holding_profit + realized_profit_sum, 2)
+    total_return_pct = round(total_profit * 100.0 / initial_capital, 2) if initial_capital > 0 else 0.0
     now_str = datetime.now(BJ_TZ).strftime("%Y-%m-%d %H:%M:%S")
     return {
         "items": filtered,
         "summary": {
+            "initial_capital": round(initial_capital, 2),
+            "total_assets": total_assets,
+            "cash_balance": cash_balance,
+            "total_return_pct": total_return_pct,
             "holding_count": holding_count,
             "sold_count": sold_count,
             "total_count": holding_count + sold_count,
@@ -508,7 +586,7 @@ def list_sim_trades(username: str, status: str = "ALL") -> Dict[str, Any]:
             "holding_profit": round(holding_profit, 2),
             "holding_profit_pct": holding_profit_pct,
             "realized_profit": round(realized_profit_sum, 2),
-            "total_profit": round(holding_profit + realized_profit_sum, 2),
+            "total_profit": total_profit,
             "total_fee": round(total_fee, 2),
         },
         "fee_rate": COMMISSION_RATE,

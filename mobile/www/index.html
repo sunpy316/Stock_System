@@ -527,9 +527,22 @@ footer{height:26px;flex:0 0 26px;background:#FAFBFC;border-top:1px solid var(--b
 .trade-badge-sold{display:inline-block;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;background:#F1F5F9;color:#64748B;border:1px solid #E2E8F0}
 .trade-live-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#16A34A;margin-right:5px;vertical-align:middle}
 .trade-idle-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#94A3B8;margin-right:5px;vertical-align:middle}
+.share-stepper{display:flex;align-items:stretch;height:34px;border:1px solid var(--border-strong);border-radius:6px;overflow:hidden;background:#fff}
+.share-stepper button{width:40px;flex:0 0 40px;background:#F8FAFC;color:#334155;font-size:13px;font-weight:700;border:0;cursor:pointer}
+.share-stepper button:hover:not(:disabled){background:#E2E8F0;color:#0F172A}
+.share-stepper button:disabled{opacity:.4;cursor:not-allowed}
+.share-stepper input{flex:1;min-width:0;height:100%;border:0;border-left:1px solid var(--border);border-right:1px solid var(--border);
+  border-radius:0;text-align:center;font-weight:600;padding:0 4px}
+.trade-acct-cards{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-bottom:12px}
+.trade-acct-cards .card-stat{padding:11px 13px;min-width:0}
+.trade-acct-cards .card-stat span{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:11.5px;color:var(--muted)}
+.trade-acct-cards .card-stat b{display:block;font-size:19px;margin-top:4px;line-height:1.15;font-variant-numeric:tabular-nums}
+.trade-acct-sub{font-size:11px;color:#64748B;margin-top:3px;font-variant-numeric:tabular-nums}
 @media (max-width: 900px){
   .trade-form{grid-template-columns:1fr 1fr!important}
   .trade-form .trade-submit-wrap{grid-column:1 / -1}
+  .trade-acct-cards{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px}
+  .trade-acct-cards .card-stat b{font-size:16px}
 }
 </style>
 </head>
@@ -1556,7 +1569,7 @@ footer{height:26px;flex:0 0 26px;background:#FAFBFC;border-top:1px solid var(--b
         <b style="font-size:14.5px;color:#0F172A">模拟交易明细</b>
         <span class="sig-pill" :style="tradeData.is_trading_time ? 'background:#F0FDF4;color:#15803D;border-color:#BBF7D0' : ''">
           <span :class="tradeData.is_trading_time ? 'trade-live-dot' : 'trade-idle-dot'"></span>
-          {{ tradeData.is_trading_time ? '交易时间 · 每分钟自动刷新盈利' : '非交易时间 · 可手动刷新' }}
+          {{ tradeData.is_trading_time ? '交易时间 · 每30秒自动刷新盈利' : '非交易时间 · 可手动刷新' }}
         </span>
         <span v-if="tradeData.server_time" style="font-size:11.5px;color:#94A3B8">
           最近刷新 {{ tradeData.server_time.slice(11, 19) }}
@@ -1572,30 +1585,43 @@ footer{height:26px;flex:0 0 26px;background:#FAFBFC;border-top:1px solid var(--b
       </div>
     </div>
 
-    <div class="pool-cards">
+    <div class="trade-acct-cards">
       <div class="card-stat">
-        <span>持仓 / 已卖</span>
-        <b>{{ (tradeData.summary && tradeData.summary.holding_count) || 0 }} / {{ (tradeData.summary && tradeData.summary.sold_count) || 0 }}</b>
+        <span>
+          <span>账户总金额</span>
+          <button class="err-more" style="font-size:11px" @click="openCapitalModal">设本金</button>
+        </span>
+        <b>¥{{ fmtMoney(tradeData.summary && tradeData.summary.total_assets) }}</b>
+        <div class="trade-acct-sub">
+          本金 ¥{{ fmtMoney(tradeData.summary && tradeData.summary.initial_capital) }} ·
+          <span :class="cls(tradeData.summary && tradeData.summary.total_return_pct)">{{ pct(tradeData.summary && tradeData.summary.total_return_pct) }}</span>
+        </div>
       </div>
       <div class="card-stat">
-        <span>持仓总成本(含费)</span>
-        <b>{{ fmtMoney(tradeData.summary && tradeData.summary.holding_cost) }}</b>
+        <span>账户余额（可用）</span>
+        <b style="color:#1565C0">¥{{ fmtMoney(tradeData.summary && tradeData.summary.cash_balance) }}</b>
+        <div class="trade-acct-sub">持仓 {{ (tradeData.summary && tradeData.summary.holding_count) || 0 }} 笔 · 已卖 {{ (tradeData.summary && tradeData.summary.sold_count) || 0 }} 笔</div>
       </div>
       <div class="card-stat">
-        <span>当前总市值</span>
-        <b>{{ fmtMoney(tradeData.summary && tradeData.summary.holding_mv) }}</b>
+        <span>当前持仓市值</span>
+        <b>¥{{ fmtMoney(tradeData.summary && tradeData.summary.holding_mv) }}</b>
+        <div class="trade-acct-sub">含费成本 ¥{{ fmtMoney(tradeData.summary && tradeData.summary.holding_cost) }}</div>
       </div>
       <div class="card-stat">
         <span>实时浮动盈亏</span>
         <b :class="cls(tradeData.summary && tradeData.summary.holding_profit)">
           {{ fmtSignedMoney(tradeData.summary && tradeData.summary.holding_profit) }}
         </b>
+        <div class="trade-acct-sub" :class="cls(tradeData.summary && tradeData.summary.holding_profit_pct)">
+          持仓盈亏 {{ pct(tradeData.summary && tradeData.summary.holding_profit_pct) }}
+        </div>
       </div>
       <div class="card-stat">
         <span>已实现净盈亏</span>
         <b :class="cls(tradeData.summary && tradeData.summary.realized_profit)">
           {{ fmtSignedMoney(tradeData.summary && tradeData.summary.realized_profit) }}
         </b>
+        <div class="trade-acct-sub">累计手续费 ¥{{ fmtMoney(tradeData.summary && tradeData.summary.total_fee) }}</div>
       </div>
     </div>
 
@@ -1617,9 +1643,13 @@ footer{height:26px;flex:0 0 26px;background:#FAFBFC;border-top:1px solid var(--b
                  @keyup.enter="submitSimTrade">
         </div>
         <div class="trade-field">
-          <label>买入股数（股）</label>
-          <input v-model="tradeForm.shares" type="number" step="100" min="1" placeholder="如 1000"
-                 @keyup.enter="submitSimTrade">
+          <label>买入股数（最低100股，按100增减）</label>
+          <div class="share-stepper">
+            <button type="button" :disabled="Number(tradeForm.shares) <= 100" @click="stepTradeShares(-100)" title="减少100股">−100</button>
+            <input v-model.number="tradeForm.shares" type="number" step="100" min="100" placeholder="100"
+                   @blur="normalizeTradeShares" @keyup.enter="submitSimTrade">
+            <button type="button" @click="stepTradeShares(100)" title="增加100股">+100</button>
+          </div>
         </div>
         <div class="trade-field">
           <label>备注（选填）</label>
@@ -1652,6 +1682,9 @@ footer{height:26px;flex:0 0 26px;background:#FAFBFC;border-top:1px solid var(--b
         <span>手续费(万分之一)：<b>¥{{ num(tradePreview.buyFee, 2) }}</b></span>
         <span>含费总成本：<b style="color:#0F172A">¥{{ fmtMoney(tradePreview.totalCost) }}</b></span>
         <span>含费成本价：<b>¥{{ num(tradePreview.costPrice, 4) }}/股</b></span>
+        <span v-if="tradeMaxShares !== null" style="color:#1565C0">
+          余额最多可买 <b>{{ tradeMaxShares }}</b> 股
+        </span>
       </div>
     </div>
 
@@ -1788,6 +1821,32 @@ footer{height:26px;flex:0 0 26px;background:#FAFBFC;border-top:1px solid var(--b
           <button class="btn" @click="sellModal=false">取消</button>
           <button class="btn primary" :disabled="sellBusy" @click="confirmSellTrade">
             {{ sellBusy ? '提交中…' : '确认卖出' }}
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 设置账户初始本金弹窗 -->
+    <div class="mask" v-if="capitalModal" style="background:rgba(15,23,42,.45);z-index:95" @click.self="capitalModal=false">
+      <div style="width:92%;max-width:360px;background:#fff;border-radius:12px;padding:20px;box-shadow:0 12px 32px rgba(0,0,0,.18)">
+        <div style="font-size:15px;font-weight:700;margin-bottom:4px">设置模拟账户初始本金</div>
+        <div style="font-size:12px;color:#64748B;margin-bottom:14px">
+          账户余额 = 初始本金 − 持仓含费成本 + 已实现净盈亏
+        </div>
+        <div class="trade-field" style="margin-bottom:14px">
+          <label>初始本金（元）</label>
+          <input v-model="capitalInput" type="number" step="10000" min="1000" placeholder="如 100000" @keyup.enter="saveCapital">
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px">
+          <button class="mini-btn" @click="capitalInput='100000'">10万</button>
+          <button class="mini-btn" @click="capitalInput='200000'">20万</button>
+          <button class="mini-btn" @click="capitalInput='500000'">50万</button>
+          <button class="mini-btn" @click="capitalInput='1000000'">100万</button>
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:8px">
+          <button class="btn" @click="capitalModal=false">取消</button>
+          <button class="btn primary" :disabled="capitalBusy" @click="saveCapital">
+            {{ capitalBusy ? '保存中…' : '保存' }}
           </button>
         </div>
       </div>
@@ -2404,6 +2463,9 @@ createApp({
       sellTarget: null,
       sellPriceInput: '',
       sellBusy: false,
+      capitalModal: false,
+      capitalInput: '100000',
+      capitalBusy: false,
       taskButtons: [
         { key: 'stock_list', task: 'stock_list', name: '股票列表', desc: '沪深北全市场代码、名称、上市日期、股本', action: '同步' },
         { key: 'shares', task: 'shares', name: '股本补齐', desc: '沪市与北交所无股本，用快照市值反推', action: '补齐' },
@@ -2477,6 +2539,13 @@ createApp({
       const totalCost = Math.round((buyAmt + buyFee) * 100) / 100;
       const costPrice = totalCost / sh;
       return { buyAmt, buyFee, totalCost, costPrice };
+    },
+    tradeMaxShares() {
+      const bp = Number(this.tradeForm.buy_price);
+      const bal = Number((this.tradeData && this.tradeData.summary && this.tradeData.summary.cash_balance) || 0);
+      if (!bp || bp <= 0 || bal <= 0) return null;
+      const maxLots = Math.floor(bal / (bp * 100 * 1.0001));
+      return Math.max(0, maxLots * 100);
     },
     sellPreview() {
       if (!this.sellTarget) return null;
@@ -3986,7 +4055,7 @@ createApp({
     },
     startTradePolling() {
       this.stopTradePolling();
-      // 卖出前交易时间每分钟（60秒）自动刷新持仓实时盈利金额
+      // 卖出前交易时间每 30 秒自动刷新持仓实时盈利金额与账户总金额
       this._tradeTimer = setInterval(() => {
         if (this.view !== 'trade' || document.hidden) return;
         const hasHolding = (this.tradeData && this.tradeData.summary && this.tradeData.summary.holding_count > 0);
@@ -3994,12 +4063,48 @@ createApp({
         if (this.isClientTradingTime() || (this.tradeData && this.tradeData.is_trading_time)) {
           this.loadSimTrades(true);
         }
-      }, 60000);
+      }, 30000);
     },
     stopTradePolling() {
       if (this._tradeTimer) {
         clearInterval(this._tradeTimer);
         this._tradeTimer = null;
+      }
+    },
+    stepTradeShares(delta) {
+      const cur = parseInt(this.tradeForm.shares, 10) || 100;
+      const base = Math.max(100, Math.round(cur / 100) * 100);
+      this.tradeForm.shares = Math.max(100, base + delta);
+    },
+    normalizeTradeShares() {
+      const cur = parseInt(this.tradeForm.shares, 10);
+      if (!cur || cur < 100) {
+        this.tradeForm.shares = 100;
+      } else {
+        this.tradeForm.shares = Math.max(100, Math.round(cur / 100) * 100);
+      }
+    },
+    openCapitalModal() {
+      const cur = (this.tradeData && this.tradeData.summary && this.tradeData.summary.initial_capital) || 100000;
+      this.capitalInput = String(cur);
+      this.capitalModal = true;
+    },
+    async saveCapital() {
+      const cap = Number(this.capitalInput);
+      if (!cap || cap <= 0) { alert('请输入大于 0 的初始本金'); return; }
+      this.capitalBusy = true;
+      try {
+        await this.api('/api/v1/sim-trades/account', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ initial_capital: cap }),
+        });
+        this.capitalModal = false;
+        await this.loadSimTrades();
+      } catch (e) {
+        alert('保存失败：' + e.message);
+      } finally {
+        this.capitalBusy = false;
       }
     },
     async onTradeCodeInput() {
@@ -4026,7 +4131,7 @@ createApp({
       const sh = parseInt(this.tradeForm.shares, 10);
       if (!/^\d{6}$/.test(code)) { this.tradeFormErr = '请输入 6 位数字个股代码'; return; }
       if (!bp || bp <= 0) { this.tradeFormErr = '请输入大于 0 的买入价格'; return; }
-      if (!sh || sh <= 0) { this.tradeFormErr = '请输入大于 0 的买入股数'; return; }
+      if (!sh || sh < 100 || sh % 100 !== 0) { this.tradeFormErr = '买入股数必须为 100 股的整数倍，且最低 100 股'; return; }
       this.tradeSubmitting = true;
       try {
         await this.api('/api/v1/sim-trades', {
