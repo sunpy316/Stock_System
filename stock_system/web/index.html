@@ -566,7 +566,7 @@ footer{height:26px;flex:0 0 26px;background:#FAFBFC;border-top:1px solid var(--b
 <div id="jserr"></div>
 <div id="app" v-cloak>
   <header>
-    <div class="brand" title="A-Share Intelligent Stock Selection System"><span class="logo">选</span>A股智能选股<small>v0.6.1</small></div>
+    <div class="brand" title="A-Share Intelligent Stock Selection System"><span class="logo">选</span>A股智能选股<small>v0.6.2</small></div>
     <div class="toolbar">
       <select class="strategy" v-model="templateCode" @change="applyTemplate">
         <option value="">自定义</option>
@@ -1903,9 +1903,13 @@ footer{height:26px;flex:0 0 26px;background:#FAFBFC;border-top:1px solid var(--b
       </table>
     </div>
 
-    <div style="display:flex;align-items:center;justify-content:space-between;margin:16px 0 8px">
-      <h3 class="sec-h" style="margin:0">人员登录日志（最近 50 条）</h3>
-      <button class="mini-btn" @click="loadOps">刷新日志</button>
+    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin:16px 0 8px">
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+        <h3 class="sec-h" style="margin:0">人员登录日志（最近 50 条）</h3>
+        <span class="sig-pill" style="background:#F0FDF4;color:#15803D;border-color:#BBF7D0">每 5 分钟自动刷新</span>
+        <span v-if="loginLogsUpdatedAt" style="font-size:11.5px;color:#94A3B8">更新于 {{ loginLogsUpdatedAt }}</span>
+      </div>
+      <button class="mini-btn" @click="loadLoginLogs">刷新日志</button>
     </div>
     <div class="card">
       <table class="grid-table">
@@ -2394,6 +2398,7 @@ createApp({
       jobs: [],
       dq: [],
       loginLogs: [],
+      loginLogsUpdatedAt: '',
       themeUs: false,
       running: [],
       backfillStart: '1990-01-01',
@@ -4705,7 +4710,15 @@ createApp({
         this.running = st.running;
         this.jobs = jb.jobs || [];
         this.loginLogs = (lg && lg.items) || [];
+        this.loginLogsUpdatedAt = new Date().toTimeString().slice(0, 8);
       } catch (e) { this.error = e.message; }
+    },
+    async loadLoginLogs() {
+      try {
+        const lg = await this.api('/api/v1/auth/login-logs?limit=50');
+        this.loginLogs = (lg && lg.items) || [];
+        this.loginLogsUpdatedAt = new Date().toTimeString().slice(0, 8);
+      } catch (e) { /* 静默失败不打断界面 */ }
     },
     // 「补历史」的起始日可选，描述跟着日期走
     taskDesc(t) {
@@ -4754,9 +4767,15 @@ createApp({
           }
         } catch (e) { /* 轮询失败不打断界面 */ }
       }, 4000);
+      if (!this._loginLogTimer) {
+        this._loginLogTimer = setInterval(() => {
+          if (this.view === 'data' && !document.hidden) this.loadLoginLogs();
+        }, 300000);
+      }
     },
     stopPolling() {
       if (this._poll) { clearInterval(this._poll); this._poll = null; }
+      if (this._loginLogTimer) { clearInterval(this._loginLogTimer); this._loginLogTimer = null; }
     },
     toggleTheme() {
       this.themeUs = !this.themeUs;

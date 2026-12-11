@@ -1,6 +1,6 @@
 {
   "name": "stock-system-android",
-  "version": "0.6.1",
+  "version": "0.6.2",
   "private": true,
   "description": "A-Share Intelligent Stock Selection System (A股智能选股) Mobile App",
   "dependencies": {
