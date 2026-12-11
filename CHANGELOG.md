@@ -5,6 +5,15 @@
 
 ---
 
+## [v0.6.1] - 2026-12-11
+
+### 问题修复
+- **修复 ETF 启动信号扫描云端限流报错**（`stock_system/screener/etf_launch.py`）：
+  - 将 ETF 清单与前复权日线数据源由易限流的东方财富 `push2.eastmoney.com` / `push2his.eastmoney.com` 切换为 **新浪财经 ETF 清单（`vip.stock.finance.sina.com.cn`）+ 腾讯前复权日线（`web.ifzq.gtimg.cn`）**，同步兼容 `launch_pool.py` 的 ETF 池跟踪更新。
+  - 增加开盘前成交额为 0 时的自动兜底过滤逻辑（拉取最新交易日 K 线后按真实成交额筛选高流动性 A 股权益 ETF）。
+
+---
+
 ## [v0.6.0] - 2026-12-08
 
 ### 新增功能

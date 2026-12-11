@@ -5,6 +5,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 import json
 import math
 import threading
+import time
 import urllib.request
 from typing import Any, Dict, List, Optional
 
@@ -12,9 +13,20 @@ from sqlalchemy import text
 
 from .. import db
 
-HEADERS = {
-    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
-    "Referer": "https://quote.eastmoney.com/",
+SINA_HEADERS = {
+    "User-Agent": (
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+        "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+    ),
+    "Referer": "https://finance.sina.com.cn/",
+}
+
+QQ_HEADERS = {
+    "User-Agent": (
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+        "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+    ),
+    "Referer": "https://gu.qq.com/",
 }
 
 EXCLUDE_KEYWORDS = [
@@ -67,36 +79,83 @@ def ensure_etf_table() -> None:
         )
 
 
-def _fetch_json(url: str, timeout: int = 8) -> Optional[Dict[str, Any]]:
-    req = urllib.request.Request(url, headers=HEADERS)
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
-        return json.loads(resp.read().decode("utf-8"))
+def _fetch_json(url: str, headers: Dict[str, str], timeout: int = 10, retries: int = 2) -> Any:
+    last_err: Optional[Exception] = None
+    for attempt in range(retries + 1):
+        try:
+            req = urllib.request.Request(url, headers=headers)
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                return json.loads(resp.read().decode("utf-8", errors="ignore"))
+        except Exception as exc:  # noqa: BLE001
+            last_err = exc
+            if attempt < retries:
+                time.sleep(0.35 * (attempt + 1))
+    raise RuntimeError(f"请求失败 {url}: {last_err}")
+
+
+def _to_qq_symbol(secid_or_sym: str) -> str:
+    """将东财 secid（如 1.510300 / 0.159915）或纯代码转换为腾讯证券代码（sh510300 / sz159915）。"""
+    s = str(secid_or_sym or "").strip().lower()
+    if s.startswith(("sh", "sz", "bj")):
+        return s
+    if "." in s:
+        mkt, code = s.split(".", 1)
+        return ("sh" if mkt == "1" else "sz") + code
+    return ("sh" if s.startswith(("5", "6")) else "sz") + s
 
 
 def _fetch_etf_kline(secid: str, lmt: int = 100) -> Optional[List[Dict[str, Any]]]:
-    url = (
-        "https://push2his.eastmoney.com/api/qt/stock/kline/get?"
-        f"secid={secid}&fields1=f1,f2,f3,f4,f5,f6"
-        "&fields2=f51,f52,f53,f54,f55,f56,f57,f58,f59,f60,f61"
-        f"&klt=101&fqt=1&end=20500101&lmt={lmt}"
-    )
-    data = _fetch_json(url, timeout=8)
-    if not data or not data.get("data") or not data["data"].get("klines"):
+    """通过腾讯行情接口拉取 ETF 前复权日线（避开东财 push2 云端 IP 限流）。"""
+    sym = _to_qq_symbol(secid)
+    url = f"https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param={sym},day,,,{int(lmt)},qfq"
+    data = _fetch_json(url, headers=QQ_HEADERS, timeout=10, retries=2)
+    node = (data or {}).get("data", {}).get(sym, {}) if isinstance(data, dict) else {}
+    klines = node.get("qfqday") or node.get("day") or []
+    if not klines:
         return None
-    rows = []
-    for line in data["data"]["klines"]:
-        p = line.split(",")
+    rows: List[Dict[str, Any]] = []
+    prev_close: Optional[float] = None
+    for bar in klines:
+        if not isinstance(bar, list) or len(bar) < 6:
+            continue
+        dt = str(bar[0])[:10]
+        o = float(bar[1])
+        c = float(bar[2])
+        h = float(bar[3])
+        lo = float(bar[4])
+        vol = float(bar[5])  # 腾讯日线成交量单位为手（100份）
+        amt = vol * 100.0 * c
+        pct = ((c - prev_close) / prev_close * 100.0) if (prev_close and prev_close > 0) else 0.0
+        prev_close = c
         rows.append({
-            "date": p[0],
-            "open": float(p[1]),
-            "close": float(p[2]),
-            "high": float(p[3]),
-            "low": float(p[4]),
-            "vol": float(p[5]),
-            "amt": float(p[6]),
-            "pct": float(p[8]),
+            "date": dt,
+            "open": o,
+            "close": c,
+            "high": h,
+            "low": lo,
+            "vol": vol,
+            "amt": amt,
+            "pct": pct,
         })
-    return rows
+    return rows or None
+
+
+def _fetch_sina_etf_list() -> List[Dict[str, Any]]:
+    """通过新浪财经接口拉取全市场场内 ETF 清单。"""
+    all_rows: List[Dict[str, Any]] = []
+    for page in range(1, 16):
+        url = (
+            "https://vip.stock.finance.sina.com.cn/quotes_service/api/json_v2.php/"
+            f"Market_Center.getHQNodeDataSimple?page={page}&num=100&sort=amount&asc=0"
+            "&node=etf_hq_fund&symbol=&_s_r_a=page"
+        )
+        batch = _fetch_json(url, headers=SINA_HEADERS, timeout=10, retries=2)
+        if not isinstance(batch, list) or not batch:
+            break
+        all_rows.extend(batch)
+        if len(batch) < 100:
+            break
+    return all_rows
 
 
 def _analyze_etf(item: Dict[str, Any], rows: List[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
@@ -192,33 +251,32 @@ def run_etf_scan(min_amt_yi: float = 1.5, max_workers: int = 10) -> Dict[str, An
     ensure_etf_table()
     task_id = db.log_task_start("etf_launch_scan", "etf", f"min_amt_yi={min_amt_yi}")
     try:
-        all_diff = []
-        for pn in (1, 2, 3):
-            url = (
-                "https://push2.eastmoney.com/api/qt/clist/get?"
-                f"pn={pn}&pz=100&po=1&np=1&fltt=2&invt=2&fid=f6"
-                "&fs=b:MK0021,b:MK0022,b:MK0023,b:MK0024"
-                "&fields=f12,f13,f14,f2,f3,f6"
-            )
-            data = _fetch_json(url, timeout=10)
-            if data and data.get("data") and data["data"].get("diff"):
-                all_diff.extend(data["data"]["diff"])
+        all_diff = _fetch_sina_etf_list()
+        if not all_diff:
+            raise RuntimeError("新浪 ETF 清单返回为空")
+
+        min_amt = min_amt_yi * 1e8
+        # 开盘前新浪快照 amount 全为 0，此时放行全部非排除权益 ETF，待拉完腾讯日线后再按最新交易日成交额过滤
+        has_live_amt = any(
+            isinstance(d.get("amount"), (int, float)) and float(d.get("amount") or 0) >= min_amt
+            for d in all_diff
+        )
 
         items = []
         seen = set()
-        min_amt = min_amt_yi * 1e8
         for d in all_diff:
-            code = str(d.get("f12") or "")
+            code = str(d.get("code") or "").strip()
+            sym = str(d.get("symbol") or "").strip().lower()
             if not code or code in seen:
                 continue
             seen.add(code)
-            name = str(d.get("f14") or "")
-            amt = d.get("f6")
-            if not isinstance(amt, (int, float)) or amt < min_amt:
-                continue
+            name = str(d.get("name") or "").strip()
             if any(k in name for k in EXCLUDE_KEYWORDS):
                 continue
-            items.append({"secid": f"{d['f13']}.{code}", "code": code, "name": name})
+            amt = float(d.get("amount") or 0)
+            if has_live_amt and amt < min_amt:
+                continue
+            items.append({"secid": sym or _to_qq_symbol(code), "code": code, "name": name})
 
         db.log_task_progress(task_id, total_cnt=len(items), success_cnt=0, fail_cnt=0)
 
@@ -235,6 +293,8 @@ def run_etf_scan(min_amt_yi: float = 1.5, max_workers: int = 10) -> Dict[str, An
                     if rows:
                         kline_cache[it["code"]] = rows
                         latest_dates[rows[-1]["date"]] += 1
+                        if rows[-1]["amt"] < min_amt:
+                            continue
                     res = _analyze_etf(it, rows)
                     if res:
                         analyzed.append(res)
