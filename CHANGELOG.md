@@ -5,6 +5,15 @@
 
 ---
 
+## [v0.6.3] - 2026-12-29
+
+### 域名与部署配置
+- **绑定正式域名 `sunpy.top`**：
+  - 更新 Nginx 站点配置（`deploy/linux/stock-system.nginx.conf` 与云端 `/etc/nginx/sites-available/stock-system`），显式配置 `server_name sunpy.top www.sunpy.top 47.104.78.144 _;` 并启用 gzip 压缩（兼顾域名与原 IP 访问）。
+  - 移动端（Android / iOS）内嵌 API 地址从固定 IP 切换为域名 `http://sunpy.top`。
+
+---
+
 ## [v0.6.2] - 2026-12-11
 
 ### 体验优化

@@ -1,6 +1,7 @@
 # A股智能选股（A-Share Intelligent Stock Selection System）
 
-> **当前版本**：`v0.6.2`（2026-12-11）  
+> **当前版本**：`v0.6.3`（2026-12-29）  
+> **访问地址**：http://sunpy.top  
 > **英文名称**：**A-Share Intelligent Stock Selection System**  
 > **更新记录**：完整版本演进与每次改动明细详见 [CHANGELOG.md](CHANGELOG.md)
 

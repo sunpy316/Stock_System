@@ -10,7 +10,7 @@ description: >-
 
 ## 前置校验
 1. Python 语法检查：`python -m py_compile` 校验本次修改的后端文件；JSON 配置文件确保可正常解析。
-2. 若修改了 `stock_system/web/index.html`，必须同步生成 `mobile/www/index.html`（将 `const API = '';` 替换为 `const API = 'http://47.104.78.144';`，UTF-8 无 BOM）。
+2. 若修改了 `stock_system/web/index.html`，必须同步生成 `mobile/www/index.html`（将 `const API = '';` 替换为 `const API = 'http://sunpy.top';`，UTF-8 无 BOM）。
 3. 确认已按 `AGENTS.md` 更新版本号、`CHANGELOG.md` 及相关 `README.md`。
 
 ## 发布步骤
