@@ -10,6 +10,7 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/icon.svg">
 <title>A股智能选股 · A-Share Intelligent Stock Selection System</title>
+<meta name="description" content="A股智能选股（A-Share Intelligent Stock Selection System）— 面向A股市场的多因子量化筛选、个股/ETF启动信号池、30日强势概念与模拟交易分析工具，仅作数据统计与投研参考。">
 <style>
 :root{
   --primary:#1565C0; --primary-dark:#0D47A1; --primary-soft:#E8F0FB;
@@ -560,13 +561,43 @@ footer{height:26px;flex:0 0 26px;background:#FAFBFC;border-top:1px solid var(--b
   .trade-acct-cards{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px}
   .trade-acct-cards .card-stat b{font-size:16px}
 }
+.landing-wrap{position:fixed;inset:0;z-index:95;overflow-y:auto;-webkit-overflow-scrolling:touch;
+  background:linear-gradient(180deg,#F8FAFC 0%,#EFF6FF 100%);color:var(--text)}
+.landing-inner{max-width:920px;margin:0 auto;padding:36px 20px 40px}
+.landing-hero{text-align:center;background:#fff;border:1px solid var(--border);border-radius:16px;
+  padding:36px 24px 30px;box-shadow:0 8px 24px rgba(15,23,42,.05);margin-bottom:20px}
+.landing-brand{display:inline-flex;align-items:center;gap:10px;margin-bottom:10px}
+.landing-brand .logo{width:34px;height:34px;border-radius:9px;background:var(--primary);color:#fff;
+  display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:18px}
+.landing-brand b{font-size:24px;color:#0F172A;letter-spacing:.5px}
+.landing-brand small{font-size:12px;color:var(--primary);background:var(--primary-soft);
+  padding:2px 8px;border-radius:999px;font-weight:600}
+.landing-en{font-size:12.5px;color:#64748B;margin-bottom:14px;letter-spacing:.3px}
+.landing-desc{max-width:640px;margin:0 auto 22px;font-size:14px;line-height:1.7;color:#334155}
+.landing-cta{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap}
+.landing-note{margin-top:12px;font-size:11.5px;color:#64748B}
+.landing-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-bottom:22px}
+.landing-card{background:#fff;border:1px solid var(--border);border-radius:12px;padding:16px 18px;
+  box-shadow:0 2px 6px rgba(15,23,42,.03)}
+.landing-card h4{font-size:14px;color:#0F172A;margin-bottom:6px;display:flex;align-items:center;gap:6px}
+.landing-card p{font-size:12.5px;line-height:1.6;color:#475569}
+.landing-foot{text-align:center;font-size:12px;color:#64748B;line-height:1.8;padding-top:12px;
+  border-top:1px solid #DBEAFE}
+.landing-foot a{color:#475569;text-decoration:none}
+.landing-foot a:hover{text-decoration:underline;color:var(--primary)}
+@media (max-width: 768px){
+  .landing-inner{padding:20px 14px 28px}
+  .landing-hero{padding:26px 16px 22px}
+  .landing-brand b{font-size:20px}
+  .landing-grid{grid-template-columns:1fr}
+}
 </style>
 </head>
 <body>
 <div id="jserr"></div>
 <div id="app" v-cloak>
   <header>
-    <div class="brand" title="A-Share Intelligent Stock Selection System"><span class="logo">选</span>A股智能选股<small>v0.6.4</small></div>
+    <div class="brand" title="A-Share Intelligent Stock Selection System"><span class="logo">选</span>A股智能选股<small>v0.6.5</small></div>
     <div class="toolbar">
       <select class="strategy" v-model="templateCode" @change="applyTemplate">
         <option value="">自定义</option>
@@ -2314,15 +2345,70 @@ footer{height:26px;flex:0 0 26px;background:#FAFBFC;border-top:1px solid var(--b
     </div>
   </div>
 
-  <div class="mask" v-if="loginOpen" style="background:rgba(15,23,42,.55);z-index:100">
+  <div class="landing-wrap" v-if="authRequired && !loginOpen">
+    <div class="landing-inner">
+      <div class="landing-hero">
+        <div class="landing-brand">
+          <span class="logo">选</span>
+          <b>A股智能选股</b>
+          <small>v0.6.5</small>
+        </div>
+        <div class="landing-en">A-Share Intelligent Stock Selection System</div>
+        <p class="landing-desc">
+          面向个人及投研团队的 A 股量化数据筛选与研究辅助工具。提供多因子条件选股、个股 / ETF 启动信号跟踪、近 30 个交易日强势概念分析与全历史前复权 K 线图表。本平台仅作历史数据统计与学术/投研参考，<strong>不提供实盘资金交易或证券经纪服务</strong>。
+        </p>
+        <div class="landing-cta">
+          <button class="btn primary" style="height:40px;padding:0 24px;font-size:14px;font-weight:600" @click="loginOpen = true">登录进入工作台</button>
+        </div>
+        <div class="landing-note">内部授权研究工作台 · 未登录状态下仅展示本系统功能说明</div>
+      </div>
+
+      <div class="landing-grid">
+        <div class="landing-card">
+          <h4>多因子筛选工作台</h4>
+          <p>支持行情、估值、财务与技术指标自由组合条件筛选，内置策略模板、市场情绪温度计及带图表 Excel 导出。</p>
+        </div>
+        <div class="landing-card">
+          <h4>个股 / ETF 启动信号池</h4>
+          <p>按交易日持续跟踪符合突破与转折条件的标的，自动评估买入级别、动态防守位（MA20）及移出记录。</p>
+        </div>
+        <div class="landing-card">
+          <h4>30日强势概念模拟</h4>
+          <p>统计近 30 个交易日概念板块上榜天数 Top 10，并联动展示板块内领涨个股的入榜原因与 30 日趋势图。</p>
+        </div>
+        <div class="landing-card">
+          <h4>模拟交易明细</h4>
+          <p>纯本地记账式模拟盘，按 100 股整数倍与万分之一参考费率测算成本与净盈亏，不涉及任何真实资金。</p>
+        </div>
+        <div class="landing-card">
+          <h4>全历史前复权 K 线</h4>
+          <p>支持 MA、BOLL、EXPMA、MACD、KDJ、RSI 等多种指标叠加与动态颜色图例，适配桌面与移动端触控浏览。</p>
+        </div>
+        <div class="landing-card">
+          <h4>多端访问与权限管理</h4>
+          <p>一套后端服务支持 Web 浏览器与移动端访问，管理员专属数据运维、任务调度监控与登录审计日志。</p>
+        </div>
+      </div>
+
+      <div class="landing-foot">
+        <div>本系统仅提供历史数据筛选与统计分析工具，不构成任何投资建议，不涉及实盘资金交易</div>
+        <div>
+          备案信息：<a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">鲁ICP备2026085464号</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="mask" v-if="loginOpen" style="background:rgba(15,23,42,.55);z-index:100" @click.self="loginOpen = false">
     <div style="width:92%;max-width:360px;background:#fff;border-radius:12px;padding:24px;box-shadow:0 12px 32px rgba(0,0,0,.18)">
       <div style="font-size:16px;font-weight:700;margin-bottom:2px">登录 A股智能选股</div>
       <div style="font-size:11px;color:var(--dim);margin-bottom:8px">A-Share Intelligent Stock Selection System</div>
-      <div style="font-size:12px;color:var(--muted);margin-bottom:16px">公网鉴权已开启，请输入管理员账号密码</div>
+      <div style="font-size:12px;color:var(--muted);margin-bottom:16px">请输入已授权账号登录工作台</div>
       <div v-if="loginErr" style="margin-bottom:10px;padding:8px 10px;background:#FEF2F2;border:1px solid #FECACA;border-radius:6px;color:#B91C1C;font-size:12px">{{ loginErr }}</div>
       <input v-model.trim="loginForm.username" placeholder="用户名" style="width:100%;height:36px;padding:0 10px;border:1px solid var(--border-strong);border-radius:6px;margin-bottom:10px" @keyup.enter="doLogin">
       <input v-model="loginForm.password" type="password" placeholder="密码" style="width:100%;height:36px;padding:0 10px;border:1px solid var(--border-strong);border-radius:6px;margin-bottom:14px" @keyup.enter="doLogin">
       <button class="btn primary" style="width:100%;height:36px" :disabled="loginBusy" @click="doLogin">{{ loginBusy ? '登录中…' : '登 录' }}</button>
+      <button class="btn ghost" style="width:100%;height:32px;margin-top:8px;font-size:12px;color:#64748B" @click="loginOpen = false">取消 / 返回介绍页</button>
     </div>
   </div>
   <div class="mask" v-if="loading"><div class="spinner"></div></div>
@@ -2364,6 +2450,7 @@ createApp({
       detail: { stock: {}, quote: {}, indicator: {}, financial: {} },
       financials: [],
       loading: false,
+      authRequired: false,
       loginOpen: false,
       loginForm: { username: '', password: '' },
       loginErr: '',
@@ -2686,6 +2773,7 @@ createApp({
     }
 
     await this.loadMeta();
+    if (this.authRequired) return;
     // 支持 #stock_launch / #etf / #watch / #strategy / #data 直接打开对应页，可加书签
     const h = (location.hash || '').replace('#', '');
     if (['stock_launch', 'etf', 'sim', 'trade', 'strategy', 'watch', 'data', 'users'].indexOf(h) >= 0) this.switchView(h);
@@ -2712,7 +2800,8 @@ createApp({
       if (token && this.isTokenExpired(token)) {
         localStorage.removeItem('stock_token');
         this.loginErr = '登录已过期，请重新登录';
-        this.loginOpen = true;
+        this.authRequired = true;
+        this.loginOpen = false;
         return;
       }
       if (this.currentUser && this.currentUser.auth_enabled) {
@@ -2725,14 +2814,14 @@ createApp({
       if (token && path !== '/api/v1/auth/login' && this.isTokenExpired(token)) {
         localStorage.removeItem('stock_token');
         this.loginErr = '登录已过期，请重新登录';
-        this.loginOpen = true;
+        this.authRequired = true;
         throw new Error('登录已过期，请重新登录');
       }
       o.headers = { ...(o.headers || {}), ...(token ? { Authorization: 'Bearer ' + token } : {}) };
       const r = await fetch(API + path, o);
       if (r.status === 401 && path !== '/api/v1/auth/login') {
         localStorage.removeItem('stock_token');
-        this.loginOpen = true;
+        this.authRequired = true;
         throw new Error('请先登录');
       }
       if (!r.ok) {
@@ -2765,9 +2854,13 @@ createApp({
             this.switchView('screen');
           }
         }
+        this.authRequired = false;
         this.loginOpen = false;
         this.error = '';
         await this.loadMeta();
+        const h = (location.hash || '').replace('#', '');
+        if (['stock_launch', 'etf', 'sim', 'trade', 'strategy', 'watch', 'data', 'users'].indexOf(h) >= 0) this.switchView(h);
+        else this.applyTemplate();
       } catch (e) {
         this.loginErr = e.message || '登录失败';
       } finally {
@@ -2778,7 +2871,8 @@ createApp({
       localStorage.removeItem('stock_token');
       this.currentUser = { username: '', role: 'user', auth_enabled: true };
       this.loginForm = { username: '', password: '' };
-      this.loginOpen = true;
+      this.authRequired = true;
+      this.loginOpen = false;
     },
     async loadUsers() {
       try {

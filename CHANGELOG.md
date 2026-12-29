@@ -5,6 +5,17 @@
 
 ---
 
+## [v0.6.5] - 2026-12-29
+
+### 安全合规与体验优化
+- **新增公开系统介绍页（未登录不自动弹出密码框）**（`stock_system/web/index.html`）：
+  - 未登录访问首页时先展示「A股智能选股」系统定位、6 大功能模块介绍、非实盘交易免责声明及工信部备案号（`鲁ICP备2026085464号`），仅在用户主动点击「登录进入工作台」后才打开登录弹窗并挂载密码输入框，避免被 Google Safe Browsing 自动化风控误判为钓鱼登录页。
+  - 登录弹窗支持取消/返回介绍页；退出登录后回到介绍页；增加 `<meta name="description">`。
+- **新增 `robots.txt`**：允许抓取公开介绍页 `/` 并屏蔽 `/api/` 接口路径。
+- **补全 Nginx HTTPS 安全响应头**（`deploy/linux/stock-system.nginx.conf` 及云端 443 站点配置）：新增 `Strict-Transport-Security`、`X-Content-Type-Options`、`X-Frame-Options` 与 `Referrer-Policy`。
+
+---
+
 ## [v0.6.4] - 2026-12-29
 
 ### HTTPS 升级与合规信息
