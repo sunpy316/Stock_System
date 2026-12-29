@@ -5,6 +5,15 @@
 
 ---
 
+## [v0.6.4] - 2026-12-29
+
+### HTTPS 升级与合规信息
+- **全站启用 HTTPS（`https://sunpy.top`）**：通过 Certbot 签发 Let's Encrypt 免费 SSL 证书并配置 HTTP→HTTPS 301 自动跳转与 `certbot.timer` 自动续期。
+- **移动端切换 HTTPS**：将 Android / iOS 内嵌 API 地址升级为 `https://sunpy.top`，并将 `mobile/capacitor.config.json` 中 `androidScheme` 切换为 `https`。
+- **网站底部新增工信部备案号**：在页脚展示可跳转至工信部备案系统的 `鲁ICP备2026085464号`。
+
+---
+
 ## [v0.6.3] - 2026-12-29
 
 ### 域名与部署配置

@@ -3,7 +3,7 @@
   "appName": "A-Share Intelligent Stock Selection System",
   "webDir": "www",
   "server": {
-    "androidScheme": "http",
+    "androidScheme": "https",
     "cleartext": true
   },
   "android": {

@@ -566,7 +566,7 @@ footer{height:26px;flex:0 0 26px;background:#FAFBFC;border-top:1px solid var(--b
 <div id="jserr"></div>
 <div id="app" v-cloak>
   <header>
-    <div class="brand" title="A-Share Intelligent Stock Selection System"><span class="logo">选</span>A股智能选股<small>v0.6.3</small></div>
+    <div class="brand" title="A-Share Intelligent Stock Selection System"><span class="logo">选</span>A股智能选股<small>v0.6.4</small></div>
     <div class="toolbar">
       <select class="strategy" v-model="templateCode" @change="applyTemplate">
         <option value="">自定义</option>
@@ -1975,6 +1975,7 @@ footer{height:26px;flex:0 0 26px;background:#FAFBFC;border-top:1px solid var(--b
   <footer>
     <span><i class="dot" :class="{err: !meta.ready}"></i>{{ meta.ready ? '数据服务正常' : '数据未就绪' }}</span>
     <span>本系统仅提供数据筛选与统计工具，不构成投资建议</span>
+    <span><a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:none">鲁ICP备2026085464号</a></span>
     <span style="margin-left:auto">{{ stats.stocks }} 只标的 · {{ stats.quote_rows }} 行日线 · {{ stats.financial_stocks }} 只有财报</span>
   </footer>
 
@@ -2331,7 +2332,7 @@ footer{height:26px;flex:0 0 26px;background:#FAFBFC;border-top:1px solid var(--b
 <script src="/vendor/echarts.min.js"></script>
 <script>
 const { createApp, nextTick } = Vue;
-const API = 'http://sunpy.top';
+const API = 'https://sunpy.top';
 
 createApp({
   data() {
